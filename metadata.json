@@ -1,0 +1,8 @@
+{
+  "name": "CAIRS",
+  "description": "Community Assistance and Incident Reporting System for barangay incident reporting, SOS alerts, and volunteer dispatch.",
+  "requestFramePermissions": [
+    "geolocation",
+    "camera"
+  ]
+}
