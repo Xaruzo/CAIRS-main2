@@ -118,8 +118,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $siteName = setting('site_name', 'CAIRS');
 $brgyName = setting('barangay_name', 'Barangay Victoria, Tago, Surigao del Sur');
 $contactPhone = setting('contact_phone');
-$mapLat = setting('map_lat', '9.0211');
-$mapLng = setting('map_lng', '126.2317');
+$mapLat = setting('map_lat', '9.0349');
+$mapLng = setting('map_lng', '126.2105');
 $smsEnabled = setting('sms_enabled', '0') === '1';
 $hasSmsKey = setting('sms_api_key') !== '';
 $smsSender = setting('sms_sender');

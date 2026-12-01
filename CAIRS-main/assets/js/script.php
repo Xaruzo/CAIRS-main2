@@ -1126,7 +1126,7 @@ header('X-Content-Type-Options: nosniff');
         }
 
         if (q.length < 2) {
-          if (immediateJump) renderResults([], 'Type at least 2 characters or paste coordinates (e.g. 9.0211, 126.2317).');
+          if (immediateJump) renderResults([], 'Type at least 2 characters or paste coordinates (e.g. 9.0349, 126.2105).');
           else hideResults();
           return;
         }

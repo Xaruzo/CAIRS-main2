@@ -554,8 +554,8 @@ function mapAssets(): string
 function mapCenter(): array
 {
     return [
-        (float) (setting('map_lat', '9.0211') ?: 9.0211),
-        (float) (setting('map_lng', '126.2317') ?: 126.2317),
+        (float) (setting('map_lat', '9.0349') ?: 9.0349),
+        (float) (setting('map_lng', '126.2105') ?: 126.2105),
     ];
 }
 
