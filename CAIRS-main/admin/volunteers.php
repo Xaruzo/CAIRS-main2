@@ -13,7 +13,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($action === 'toggle') {
         $id = (int) ($_POST['id'] ?? 0);
-        $cur = pdo()->prepare("SELECT status FROM users WHERE id = ? AND role = 'volunteer' LIMIT 1");
+        $cur = pdo()->prepare("SELECT status FROM users WHERE id = ? AND role = 'volunteer' AND deleted_at IS NULL LIMIT 1");
         $cur->execute([$id]);
         $jobs = 0;
         if ($cur->fetchColumn() === 'active') {
@@ -24,11 +24,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($jobs > 0) {
             setFlash("Reassign or close this volunteer's {$jobs} active dispatch(es) before deactivating.", 'error');
         } else {
-            $stmt = pdo()->prepare("UPDATE users SET status = IF(status = 'active', 'inactive', 'active') WHERE id = ? AND role = 'volunteer'");
+            $stmt = pdo()->prepare("UPDATE users SET status = IF(status = 'active', 'inactive', 'active') WHERE id = ? AND role = 'volunteer' AND deleted_at IS NULL");
             $stmt->execute([$id]);
             setFlash('Volunteer status updated.');
         }
         redirectTo('admin/volunteers.php');
+    } elseif ($action === 'delete') {
+        $id = (int) ($_POST['id'] ?? 0);
+        $j = pdo()->prepare("SELECT COUNT(*) FROM reports WHERE volunteer_id = ? AND status IN ('assigned', 'in_progress')");
+        $j->execute([$id]);
+        $jobs = (int) $j->fetchColumn();
+        if ($id <= 0 || $id === (int) $user['id']) {
+            setFlash('Invalid volunteer account.', 'error');
+        } elseif ($jobs > 0) {
+            setFlash("Reassign or close this volunteer's {$jobs} active dispatch(es) before archiving their account.", 'error');
+        } else {
+            $stmt = pdo()->prepare("UPDATE users SET deleted_at = NOW(), deleted_by = ?, status = 'inactive' WHERE id = ? AND role = 'volunteer' AND deleted_at IS NULL");
+            $stmt->execute([(int) $user['id'], $id]);
+            if ($stmt->rowCount() > 0) {
+                setFlash('Volunteer account archived (soft deleted). Past dispatch records remain intact.');
+            } else {
+                setFlash('Volunteer account not found or already archived.', 'error');
+            }
+        }
+        redirectTo('admin/volunteers.php');
+    } elseif ($action === 'restore') {
+        $id = (int) ($_POST['id'] ?? 0);
+        $stmt = pdo()->prepare("UPDATE users SET deleted_at = NULL, deleted_by = NULL, status = 'active' WHERE id = ? AND role = 'volunteer' AND deleted_at IS NOT NULL");
+        $stmt->execute([$id]);
+        if ($stmt->rowCount() > 0) {
+            setFlash('Volunteer account restored and reactivated.');
+        } else {
+            setFlash('Archived volunteer account not found.', 'error');
+        }
+        redirectTo('admin/volunteers.php?status=deleted');
     } elseif ($action === 'edit') {
         $id = (int) ($_POST['id'] ?? 0);
         $fullName = trim((string) ($_POST['full_name'] ?? ''));
@@ -55,10 +84,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 setFlash("Reassign or close this volunteer's {$activeJobs} active dispatch(es) before changing their role.", 'error');
             } else {
                 if ($newPw !== '') {
-                    $upd = pdo()->prepare("UPDATE users SET full_name = ?, phone = ?, address = ?, role = ?, password = ? WHERE id = ? AND role = 'volunteer'");
+                    $upd = pdo()->prepare("UPDATE users SET full_name = ?, phone = ?, address = ?, role = ?, password = ? WHERE id = ? AND role = 'volunteer' AND deleted_at IS NULL");
                     $upd->execute([$fullName, $phone !== '' ? $phone : null, $address !== '' ? $address : null, $role, password_hash($newPw, PASSWORD_BCRYPT), $id]);
                 } else {
-                    $upd = pdo()->prepare("UPDATE users SET full_name = ?, phone = ?, address = ?, role = ? WHERE id = ? AND role = 'volunteer'");
+                    $upd = pdo()->prepare("UPDATE users SET full_name = ?, phone = ?, address = ?, role = ? WHERE id = ? AND role = 'volunteer' AND deleted_at IS NULL");
                     $upd->execute([$fullName, $phone !== '' ? $phone : null, $address !== '' ? $address : null, $role, $id]);
                 }
                 if ($role === 'resident') {
@@ -85,10 +114,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!filter_var($old['email'], FILTER_VALIDATE_EMAIL)) $errors[] = 'Enter a valid email address.';
     if (strlen($pass) < 6) $errors[] = 'Password must be at least 6 characters.';
     if (!$errors) {
-        $chk = pdo()->prepare('SELECT id FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1');
+        $chk = pdo()->prepare('SELECT id, deleted_at FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1');
         $chk->execute([$old['email']]);
-        if ($chk->fetch()) {
-            $errors[] = 'That email is already registered.';
+        if ($existing = $chk->fetch()) {
+            $errors[] = !empty($existing['deleted_at'])
+                ? 'That email belongs to an archived account. Filter by Archived to restore it.'
+                : 'That email is already registered.';
         }
     }
 
@@ -115,11 +146,15 @@ $allRows = pdo()->query(
      ORDER BY u.full_name ASC"
 )->fetchAll();
 
-$totalVols = count($allRows);
+$activeList = array_values(array_filter($allRows, static fn (array $v): bool => empty($v['deleted_at'])));
+$archivedRows = array_values(array_filter($allRows, static fn (array $v): bool => !empty($v['deleted_at'])));
+
+$totalVols = count($activeList);
+$archivedCount = count($archivedRows);
 $availableNow = 0;
 $activeFieldTasks = 0;
 $totalResolved = 0;
-foreach ($allRows as $v) {
+foreach ($activeList as $v) {
     $act = (int) $v['active_jobs'];
     $done = (int) $v['done'];
     $activeFieldTasks += $act;
@@ -129,13 +164,19 @@ foreach ($allRows as $v) {
 
 $q = trim((string) ($_GET['q'] ?? ''));
 $statusFilter = (string) ($_GET['status'] ?? 'all');
-if (!in_array($statusFilter, ['all', 'active', 'inactive'], true)) $statusFilter = 'all';
+if (!in_array($statusFilter, ['all', 'active', 'inactive', 'deleted'], true)) $statusFilter = 'all';
 $availFilter = (string) ($_GET['availability'] ?? 'all');
 if (!in_array($availFilter, ['all', 'available', 'busy'], true)) $availFilter = 'all';
 
 $rows = array_values(array_filter($allRows, function (array $v) use ($q, $statusFilter, $availFilter): bool {
-    if ($statusFilter !== 'all' && $v['status'] !== $statusFilter) return false;
-    if ($availFilter === 'available' && !($v['status'] === 'active' && (int) $v['active_jobs'] === 0)) return false;
+    $isDel = !empty($v['deleted_at']);
+    if ($statusFilter === 'deleted') {
+        if (!$isDel) return false;
+    } else {
+        if ($isDel) return false;
+        if ($statusFilter !== 'all' && $v['status'] !== $statusFilter) return false;
+    }
+    if ($availFilter === 'available' && !(!$isDel && $v['status'] === 'active' && (int) $v['active_jobs'] === 0)) return false;
     if ($availFilter === 'busy' && (int) $v['active_jobs'] === 0) return false;
     if ($q !== '') {
         $lq = strtolower($q);
@@ -162,7 +203,7 @@ if (isset($_GET['export'])) {
             $v['active_jobs'],
             $v['done'],
             $rate,
-            ucfirst((string) $v['status']),
+            !empty($v['deleted_at']) ? 'Archived' : ucfirst((string) $v['status']),
             $v['created_at'],
         ]));
     }
@@ -196,7 +237,7 @@ require __DIR__ . '/../includes/header.php';
 <?php foreach ($errors as $er): ?><div class="flash error"><?= e($er) ?></div><?php endforeach; ?>
 
 <div class="grid grid-4">
-  <?= statCard('shield', 'Total responders', $totalVols, 'On community roster', 'primary') ?>
+  <?= statCard('shield', 'Total responders', $totalVols, $archivedCount > 0 ? $archivedCount . ' archived' : 'On community roster', 'primary') ?>
   <?= statCard('check', 'Available now', $availableNow, 'Active with 0 open tasks', 'success') ?>
   <?= statCard('loader', 'Active field tasks', $activeFieldTasks, 'Assigned or in progress', $activeFieldTasks > 0 ? 'warning' : 'muted') ?>
   <?= statCard('chart', 'Incidents resolved', $totalResolved, 'Completed by responders', 'info') ?>
@@ -206,9 +247,10 @@ require __DIR__ . '/../includes/header.php';
   <input class="filter-search" name="q" placeholder="Search name, email, phone, or area..." value="<?= e($q) ?>">
   <div class="filter-field">
     <select name="status">
-      <option value="all" <?= $statusFilter === 'all' ? 'selected' : '' ?>>All statuses</option>
+      <option value="all" <?= $statusFilter === 'all' ? 'selected' : '' ?>>All active &amp; inactive</option>
       <option value="active" <?= $statusFilter === 'active' ? 'selected' : '' ?>>Active</option>
       <option value="inactive" <?= $statusFilter === 'inactive' ? 'selected' : '' ?>>Inactive</option>
+      <option value="deleted" <?= $statusFilter === 'deleted' ? 'selected' : '' ?>>Archived (<?= $archivedCount ?>)</option>
     </select>
   </div>
   <div class="filter-field">
@@ -221,7 +263,7 @@ require __DIR__ . '/../includes/header.php';
   <button class="btn" type="submit">Filter</button>
   <?php if ($hasFilters): ?><a class="btn ghost" href="volunteers.php">Reset</a><?php endif; ?>
   <div class="filters-end">
-    <span class="filters-count"><?= count($rows) ?> of <?= $totalVols ?> shown</span>
+    <span class="filters-count"><?= count($rows) ?> of <?= $statusFilter === 'deleted' ? $archivedCount : $totalVols ?> shown</span>
     <div class="view-switch" role="group" aria-label="Layout view" data-dir-switch="volunteers">
       <button type="button" class="view-switch-btn is-active" data-view-mode="table" aria-pressed="true"><?= icon('list', 14) ?><span>Table</span></button>
       <button type="button" class="view-switch-btn" data-view-mode="grid" aria-pressed="false"><?= icon('grid', 14) ?><span>Cards</span></button>
@@ -250,6 +292,7 @@ require __DIR__ . '/../includes/header.php';
   </thead>
   <tbody>
   <?php foreach ($rows as $volUser):
+    $isArchived = !empty($volUser['deleted_at']);
     $actCount = (int) $volUser['active_jobs'];
     $doneCount = (int) $volUser['done'];
     $handledTotal = $actCount + $doneCount;
@@ -262,7 +305,7 @@ require __DIR__ . '/../includes/header.php';
         <?= renderAvatar($volUser) ?>
         <div class="user-cell-copy">
           <span class="user-cell-name"><?= e($volUser['full_name']) ?></span>
-          <span class="user-cell-meta"><?= e($volUser['address'] ?: 'Barangay Station') ?> &middot; Joined <?= e(fmtDate($volUser['created_at'])) ?></span>
+          <span class="user-cell-meta"><?= e($volUser['address'] ?: 'Barangay Victoria Station') ?> &middot; <?= $isArchived ? 'Archived ' . e(fmtDate($volUser['deleted_at'])) : 'Joined ' . e(fmtDate($volUser['created_at'])) ?></span>
         </div>
       </div>
     </td>
@@ -282,29 +325,47 @@ require __DIR__ . '/../includes/header.php';
       </div>
     </td>
     <td data-label="Status">
-      <span class="badge <?= $volUser['status'] === 'active' ? 's-resolved' : 's-rejected' ?>"><?= e(ucfirst((string) $volUser['status'])) ?></span>
+      <?php if ($isArchived): ?>
+        <span class="badge s-rejected">Archived</span>
+      <?php else: ?>
+        <span class="badge <?= $volUser['status'] === 'active' ? 's-resolved' : 's-rejected' ?>"><?= e(ucfirst((string) $volUser['status'])) ?></span>
+      <?php endif; ?>
     </td>
     <td class="act" data-label="Actions">
       <div class="row-actions">
-        <button type="button" class="btn ghost small"
-                data-vol-edit
-                data-modal-open="vol-edit-modal"
-                data-id="<?= (int) $volUser['id'] ?>"
-                data-name="<?= e($volUser['full_name']) ?>"
-                data-email="<?= e($volUser['email']) ?>"
-                data-phone="<?= e($volUser['phone'] ?? '') ?>"
-                data-address="<?= e($volUser['address'] ?? '') ?>"
-                data-role="<?= e($volUser['role']) ?>">
-          <?= icon('edit', 14) ?> Edit
-        </button>
-        <?php if ($volUser['status'] === 'active'): ?>
-          <a class="btn ghost small" href="dispatch.php"><?= icon('radar', 14) ?> Dispatch</a>
+        <?php if ($isArchived): ?>
+          <form method="post" data-confirm="Restore this volunteer account? They will be reactivated and able to receive dispatches.">
+            <?= csrfField() ?>
+            <input type="hidden" name="action" value="restore">
+            <input type="hidden" name="id" value="<?= (int) $volUser['id'] ?>">
+            <button class="btn ghost small" type="submit"><?= icon('check', 14) ?> Restore</button>
+          </form>
+        <?php else: ?>
+          <button type="button" class="btn ghost small"
+                  data-vol-edit
+                  data-modal-open="vol-edit-modal"
+                  data-id="<?= (int) $volUser['id'] ?>"
+                  data-name="<?= e($volUser['full_name']) ?>"
+                  data-email="<?= e($volUser['email']) ?>"
+                  data-phone="<?= e($volUser['phone'] ?? '') ?>"
+                  data-address="<?= e($volUser['address'] ?? '') ?>"
+                  data-role="<?= e($volUser['role']) ?>">
+            <?= icon('edit', 14) ?> Edit
+          </button>
+          <?php if ($volUser['status'] === 'active'): ?>
+            <a class="btn ghost small" href="dispatch.php"><?= icon('radar', 14) ?> Dispatch</a>
+          <?php endif; ?>
+          <form method="post" data-confirm="<?= $volUser['status'] === 'active' ? 'Deactivate this volunteer? They will no longer receive assignments.' : 'Reactivate this volunteer account?' ?>">
+            <?= csrfField() ?>
+            <input type="hidden" name="action" value="toggle"><input type="hidden" name="id" value="<?= (int) $volUser['id'] ?>">
+            <button class="btn ghost small" type="submit"><?= $volUser['status'] === 'active' ? 'Deactivate' : 'Activate' ?></button>
+          </form>
+          <form method="post" data-confirm="Archive (soft delete) this volunteer? Past dispatch records are preserved and they can be restored from the Archived filter.">
+            <?= csrfField() ?>
+            <input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= (int) $volUser['id'] ?>">
+            <button class="btn danger small" type="submit" aria-label="Archive volunteer"><?= icon('trash', 14) ?> Delete</button>
+          </form>
         <?php endif; ?>
-        <form method="post" data-confirm="<?= $volUser['status'] === 'active' ? 'Deactivate this volunteer? They will no longer receive assignments.' : 'Reactivate this volunteer account?' ?>">
-          <?= csrfField() ?>
-          <input type="hidden" name="action" value="toggle"><input type="hidden" name="id" value="<?= (int) $volUser['id'] ?>">
-          <button class="btn small <?= $volUser['status'] === 'active' ? 'danger' : 'ghost' ?>" type="submit"><?= $volUser['status'] === 'active' ? 'Deactivate' : 'Activate' ?></button>
-        </form>
       </div>
     </td>
   </tr>
@@ -342,7 +403,7 @@ require __DIR__ . '/../includes/header.php';
           </div>
           <div>
             <label for="address">Assigned area / station</label>
-            <input id="address" name="address" placeholder="e.g. Purok 2 Outpost" value="<?= e($old['address']) ?>">
+            <input id="address" name="address" placeholder="e.g. Purok Pinya Outpost, Brgy. Victoria" value="<?= e($old['address']) ?>">
           </div>
         </div>
         <label for="vol-add-password">Temporary password</label>
@@ -392,7 +453,7 @@ require __DIR__ . '/../includes/header.php';
           </div>
         </div>
         <label for="vol-edit-address">Assigned area / station</label>
-        <input id="vol-edit-address" name="address" placeholder="e.g. Purok 2 Outpost">
+        <input id="vol-edit-address" name="address" placeholder="e.g. Purok Pinya Outpost, Brgy. Victoria">
         <label for="vol-edit-role">Account role</label>
         <select id="vol-edit-role" name="role">
           <option value="volunteer">Volunteer (Responder)</option>

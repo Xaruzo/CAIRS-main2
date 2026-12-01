@@ -85,7 +85,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $rid = (int) pdo()->lastInsertId();
         logUpdate($rid, $uid, 'pending', 'Report submitted.');
 
-        $admins = pdo()->query("SELECT id FROM users WHERE role = 'admin' AND status = 'active'")->fetchAll();
+        $admins = pdo()->query("SELECT id FROM users WHERE role = 'admin' AND status = 'active' AND deleted_at IS NULL")->fetchAll();
         foreach ($admins as $a) {
             notify((int) $a['id'], $rid, 'New report ' . refNo($rid) . ': ' . $old['title']);
         }

@@ -88,18 +88,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($targetId === $uid) {
             setFlash('You cannot demote or deactivate your own signed-in administrator account.', 'error');
         } else {
-            $tStmt = pdo()->prepare("SELECT id, full_name, status FROM users WHERE id = ? AND role = 'admin' LIMIT 1");
+            $tStmt = pdo()->prepare("SELECT id, full_name, status FROM users WHERE id = ? AND role = 'admin' AND deleted_at IS NULL LIMIT 1");
             $tStmt->execute([$targetId]);
             $target = $tStmt->fetch();
             if (!$target) {
                 setFlash('Administrator account not found.', 'error');
             } else {
-                $activeAdmins = (int) pdo()->query("SELECT COUNT(*) FROM users WHERE role = 'admin' AND status = 'active'")->fetchColumn();
+                $activeAdmins = (int) pdo()->query("SELECT COUNT(*) FROM users WHERE role = 'admin' AND status = 'active' AND deleted_at IS NULL")->fetchColumn();
                 $removesActiveAdmin = ($target['status'] === 'active') && ($newRole !== 'admin' || $newStatus !== 'active');
                 if ($removesActiveAdmin && $activeAdmins <= 1) {
                     setFlash('Keep at least one active Administrator account.', 'error');
                 } else {
-                    $upd = pdo()->prepare("UPDATE users SET role = ?, status = ? WHERE id = ? AND role = 'admin'");
+                    $upd = pdo()->prepare("UPDATE users SET role = ?, status = ? WHERE id = ? AND role = 'admin' AND deleted_at IS NULL");
                     $upd->execute([$newRole, $newStatus, $targetId]);
                     if ($newRole === 'volunteer') {
                         setFlash("{$target['full_name']} moved to the Volunteers roster.");
@@ -116,10 +116,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $siteName = setting('site_name', 'CAIRS');
-$brgyName = setting('barangay_name', 'Barangay Sample');
+$brgyName = setting('barangay_name', 'Barangay Victoria, Tago, Surigao del Sur');
 $contactPhone = setting('contact_phone');
-$mapLat = setting('map_lat', '8.4542');
-$mapLng = setting('map_lng', '124.6319');
+$mapLat = setting('map_lat', '9.0211');
+$mapLng = setting('map_lng', '126.2317');
 $smsEnabled = setting('sms_enabled', '0') === '1';
 $hasSmsKey = setting('sms_api_key') !== '';
 $smsSender = setting('sms_sender');
@@ -130,7 +130,7 @@ $hotlineVals = [
     setting('hotline_medical'),
 ];
 $activeHotlines = count(array_filter($hotlineVals, static fn ($v) => trim((string) $v) !== ''));
-$adminAccounts = pdo()->query("SELECT id, full_name, email, phone, address, status, avatar_type, avatar_style, avatar_shape, avatar_url, created_at FROM users WHERE role = 'admin' ORDER BY created_at ASC")->fetchAll();
+$adminAccounts = pdo()->query("SELECT id, full_name, email, phone, address, status, avatar_type, avatar_style, avatar_shape, avatar_url, created_at FROM users WHERE role = 'admin' AND deleted_at IS NULL ORDER BY created_at ASC")->fetchAll();
 
 $title = 'Settings';
 require __DIR__ . '/../includes/header.php';
@@ -237,7 +237,7 @@ require __DIR__ . '/../includes/header.php';
             </div>
             <div>
               <label for="barangay_name">Barangay name</label>
-              <input id="barangay_name" name="barangay_name" placeholder="e.g. Barangay Carmen" value="<?= e($brgyName) ?>">
+              <input id="barangay_name" name="barangay_name" placeholder="e.g. Barangay Victoria, Tago, Surigao del Sur" value="<?= e($brgyName) ?>">
             </div>
           </div>
           <label for="contact_phone">Barangay hall contact number</label>
@@ -310,17 +310,17 @@ require __DIR__ . '/../includes/header.php';
             </div>
             <div>
               <label for="hotline_fire">Fire station</label>
-              <input id="hotline_fire" name="hotline_fire" maxlength="50" placeholder="(088) 856-2222" value="<?= e($hotlineVals[1]) ?>">
+              <input id="hotline_fire" name="hotline_fire" maxlength="50" placeholder="(086) 211-XXXX" value="<?= e($hotlineVals[1]) ?>">
             </div>
           </div>
           <div class="form-row">
             <div>
               <label for="hotline_police">Police station</label>
-              <input id="hotline_police" name="hotline_police" maxlength="50" placeholder="(088) 856-3333" value="<?= e($hotlineVals[2]) ?>">
+              <input id="hotline_police" name="hotline_police" maxlength="50" placeholder="(086) 211-XXXX" value="<?= e($hotlineVals[2]) ?>">
             </div>
             <div>
               <label for="hotline_medical">Medical / Ambulance</label>
-              <input id="hotline_medical" name="hotline_medical" maxlength="50" placeholder="(088) 856-4444" value="<?= e($hotlineVals[3]) ?>">
+              <input id="hotline_medical" name="hotline_medical" maxlength="50" placeholder="(086) 211-XXXX" value="<?= e($hotlineVals[3]) ?>">
             </div>
           </div>
 

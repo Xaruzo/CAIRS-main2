@@ -207,7 +207,7 @@
                     <label class="pm-lbl" for="pm-address"><?= icon('pin', 14) ?><span>Address / Purok</span></label>
                     <div class="pm-input-ic">
                       <?= icon('pin', 16) ?>
-                      <input id="pm-address" name="address" placeholder="Street, Purok, or Barangay Hall" <?= $userProfile['role'] === 'resident' ? 'required' : '' ?> value="<?= e($userProfile['address']) ?>">
+                      <input id="pm-address" name="address" placeholder="Purok Pinya, Barangay Victoria, Tago" <?= $userProfile['role'] === 'resident' ? 'required' : '' ?> value="<?= e($userProfile['address']) ?>">
                     </div>
                   </div>
                 </div>

@@ -72,7 +72,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     logUpdate($rid, $uid, 'pending', 'SOS alert sent by the resident.');
     $msg = 'SOS ' . refNo($rid) . " ({$label}) from " . ($user['full_name'] ?: 'Resident') . '. Respond now.';
-    $team = pdo()->query("SELECT id FROM users WHERE role IN ('admin','volunteer') AND status = 'active'")->fetchAll();
+    $team = pdo()->query("SELECT id FROM users WHERE role IN ('admin','volunteer') AND status = 'active' AND deleted_at IS NULL")->fetchAll();
     foreach ($team as $t) {
         notify((int) $t['id'], $rid, $msg);
     }

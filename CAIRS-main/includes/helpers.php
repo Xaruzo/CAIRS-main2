@@ -140,7 +140,7 @@ function syncActiveUser(): ?array
     $stmt = pdo()->prepare('SELECT * FROM users WHERE id = ? LIMIT 1');
     $stmt->execute([(int) $u['id']]);
     $live = $stmt->fetch();
-    if (!$live || $live['status'] !== 'active') {
+    if (!$live || $live['status'] !== 'active' || !empty($live['deleted_at'])) {
         unset($_SESSION['user']);
         return null;
     }
@@ -554,8 +554,8 @@ function mapAssets(): string
 function mapCenter(): array
 {
     return [
-        (float) (setting('map_lat', '8.4542') ?: 8.4542),
-        (float) (setting('map_lng', '124.6319') ?: 124.6319),
+        (float) (setting('map_lat', '9.0211') ?: 9.0211),
+        (float) (setting('map_lng', '126.2317') ?: 126.2317),
     ];
 }
 
@@ -563,7 +563,7 @@ function renderMapPicker($lat = '', $lng = ''): string
 {
     $has = $lat !== '' && $lng !== '' && is_numeric($lat) && is_numeric($lng);
     [$cl, $cn] = $has ? [(float) $lat, (float) $lng] : mapCenter();
-    return mapAssets() . '<div class="map-card"><div class="map-head"><strong>Pin the location</strong><span class="legend"><span class="legend-item"><i class="dot tone-primary"></i>Click the map to drop a pin</span></span></div><div id="map-picker" class="map" data-lat="' . $cl . '" data-lng="' . $cn . '" data-pin="' . ($has ? 1 : 0) . '"></div><input type="hidden" id="latitude" name="latitude" value="' . e($has ? $lat : '') . '"><input type="hidden" id="longitude" name="longitude" value="' . e($has ? $lng : '') . '"><div class="map-foot"><button type="button" id="locate" class="btn ghost small">' . icon('pin', 15) . ' Use my current location</button><span class="muted">The pin helps volunteers find the exact spot.</span></div></div>';
+    return mapAssets() . '<div class="map-card"><div class="map-head"><strong>Pin the location</strong><span class="legend"><span class="legend-item"><i class="dot tone-primary"></i>Click the map to drop a pin</span></span></div><div id="map-picker" class="map" data-lat="' . $cl . '" data-lng="' . $cn . '" data-pin="' . ($has ? 1 : 0) . '"></div><input type="hidden" id="latitude" name="latitude" value="' . e($has ? $lat : '') . '"><input type="hidden" id="longitude" name="longitude" value="' . e($has ? $lng : '') . '"><div class="map-foot"><button type="button" id="locate" class="btn ghost small">' . icon('pin', 15) . ' Use my current location</button><span class="muted">Defaulted to ' . e(setting('barangay_name', 'Barangay Victoria, Tago, Surigao del Sur')) . '. Drag pin to adjust.</span></div></div>';
 }
 
 function renderMapView(array $r): string
@@ -590,14 +590,14 @@ function renderIncidentMap(string $title = 'Incident map', int $height = 420): s
         ];
     }
     [$mlat, $mlng] = mapCenter();
+    $brgyLabel = setting('barangay_name', 'Barangay Victoria, Tago, Surigao del Sur');
     $legend = '';
     foreach (['pending', 'assigned', 'in_progress', 'resolved', 'rejected'] as $s) {
         $legend .= '<span class="legend-item"><i class="dot dot-' . $s . '"></i>' . e(statusLabel($s)) . '</span>';
     }
-    $body = !$pts
-        ? '<p class="empty">No reports have a map pin yet.</p>'
-        : mapAssets() . '<div id="map-all" class="map" style="height:' . $height . 'px" data-lat="' . $mlat . '" data-lng="' . $mlng . '" data-points="' . e(json_encode($pts)) . '"></div>';
-    return '<section class="card map-card" id="incident-map"><div class="map-head"><div><h2>' . e($title) . '</h2><p class="muted">' . count($pts) . ' report' . (count($pts) === 1 ? '' : 's') . ' with a map pin</p></div><div class="legend">' . $legend . '<a class="btn small" href="' . BASE_URL . '/admin/dispatch.php">' . icon('radar', 15) . ' Pin &amp; Dispatch</a></div></div>' . $body . '</section>';
+    $body = mapAssets() . '<div id="map-all" class="map" style="height:' . $height . 'px" data-lat="' . $mlat . '" data-lng="' . $mlng . '" data-barangay="' . e($brgyLabel) . '" data-points="' . e(json_encode($pts)) . '"></div>'
+        . '<div class="map-foot"><span class="muted">' . icon('pin', 14) . ' Focused on ' . e($brgyLabel) . ' (' . e(number_format($mlat, 4)) . ', ' . e(number_format($mlng, 4)) . ')</span><button type="button" id="map-all-recenter" class="btn ghost small">' . icon('radar', 14) . ' Recenter map</button></div>';
+    return '<section class="card map-card" id="incident-map"><div class="map-head"><div><h2>' . e($title) . '</h2><p class="muted">' . count($pts) . ' report' . (count($pts) === 1 ? '' : 's') . ' with a map pin &middot; ' . e($brgyLabel) . '</p></div><div class="legend">' . $legend . '<a class="btn small" href="' . BASE_URL . '/admin/dispatch.php">' . icon('radar', 15) . ' Pin &amp; Dispatch</a></div></div>' . $body . '</section>';
 }
 
 function renderAlerts(int $userId): string
@@ -672,7 +672,7 @@ function notify(int $userId, ?int $reportId, string $message): void
     $stmt->execute([$userId, $reportId, $message]);
 
     if (setting('sms_enabled', '0') === '1') {
-        $uStmt = pdo()->prepare('SELECT role, phone FROM users WHERE id = ? LIMIT 1');
+        $uStmt = pdo()->prepare('SELECT role, phone FROM users WHERE id = ? AND deleted_at IS NULL LIMIT 1');
         $uStmt->execute([$userId]);
         $u = $uStmt->fetch();
         if ($u && in_array($u['role'], ['resident', 'volunteer'], true) && !empty($u['phone'])) {

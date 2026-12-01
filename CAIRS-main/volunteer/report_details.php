@@ -32,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $open) {
         $upd->execute([$status, $id]);
         logUpdate($id, $uid, $status, $remark);
         notify((int) $r['resident_id'], $id, refNo($id) . ' is now ' . statusLabel($status) . '.');
-        $admins = pdo()->query("SELECT id FROM users WHERE role = 'admin' AND status = 'active'")->fetchAll();
+        $admins = pdo()->query("SELECT id FROM users WHERE role = 'admin' AND status = 'active' AND deleted_at IS NULL")->fetchAll();
         foreach ($admins as $a) {
             notify((int) $a['id'], $id, $user['full_name'] . ' set ' . refNo($id) . ' to ' . statusLabel($status) . '.');
         }

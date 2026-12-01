@@ -1126,7 +1126,7 @@ header('X-Content-Type-Options: nosniff');
         }
 
         if (q.length < 2) {
-          if (immediateJump) renderResults([], 'Type at least 2 characters or paste coordinates (e.g. 8.4542, 124.6319).');
+          if (immediateJump) renderResults([], 'Type at least 2 characters or paste coordinates (e.g. 9.0211, 126.2317).');
           else hideResults();
           return;
         }
@@ -1137,7 +1137,7 @@ header('X-Content-Type-Options: nosniff');
 
         var b = map.getBounds ? map.getBounds() : null;
         var vb = b ? ('&viewbox=' + [b.getWest().toFixed(4), b.getNorth().toFixed(4), b.getEast().toFixed(4), b.getSouth().toFixed(4)].join(',')) : '';
-        var url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6' + vb + '&q=' + encodeURIComponent(q);
+        var url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=ph&addressdetails=1&limit=6' + vb + '&q=' + encodeURIComponent(q);
 
         fetch(url, {
           headers: { 'Accept': 'application/json' },
@@ -1265,7 +1265,7 @@ header('X-Content-Type-Options: nosniff');
     // 10a. Report form: click the map (or use GPS) to drop a pin
     var picker = document.getElementById('map-picker');
     if (picker && !picker._leafletMap) {
-      var pickMap = L.map(picker, mapOpts).setView(centerOf(picker), picker.dataset.pin === '1' ? 17 : 14);
+      var pickMap = L.map(picker, mapOpts).setView(centerOf(picker), picker.dataset.pin === '1' ? 17 : 15);
       var pin = null;
       var latInput = document.getElementById('latitude');
       var lngInput = document.getElementById('longitude');
@@ -1336,13 +1336,22 @@ header('X-Content-Type-Options: nosniff');
       L.marker(centerOf(view)).addTo(viewMap);
     }
 
-    // 10c. Admin: every pinned report, colored by status
+    // 10c. Admin: every pinned report, colored by status (anchored on Barangay Victoria, Tago, Surigao del Sur)
     var all = document.getElementById('map-all');
     if (all && !all._leafletMap) {
-      var allMap = L.map(all, mapOpts).setView(centerOf(all), 14);
-      var points = JSON.parse(all.dataset.points);
-      var markers = [];
+      var brgyCenter = centerOf(all);
+      var allMap = L.map(all, mapOpts).setView(brgyCenter, 15);
+      var points = JSON.parse(all.dataset.points || '[]');
+      var localMarkers = [];
       attachMapLifecycle(all, allMap, addTiles(allMap));
+
+      L.circleMarker(brgyCenter, {
+        radius: 7,
+        color: '#0f766e',
+        weight: 2,
+        fillColor: '#14b8a6',
+        fillOpacity: 0.25
+      }).addTo(allMap).bindPopup(all.dataset.barangay || 'Barangay Victoria, Tago, Surigao del Sur');
 
       points.forEach(function (p) {
         var icon = L.divIcon({
@@ -1358,9 +1367,24 @@ header('X-Content-Type-Options: nosniff');
         status.textContent = p.status;
         box.appendChild(link);
         box.appendChild(status);
-        markers.push(L.marker([p.lat, p.lng], { icon: icon }).addTo(allMap).bindPopup(box));
+        var mk = L.marker([p.lat, p.lng], { icon: icon }).addTo(allMap).bindPopup(box);
+        if (Math.abs(p.lat - brgyCenter[0]) <= 0.15 && Math.abs(p.lng - brgyCenter[1]) <= 0.15) {
+          localMarkers.push(mk);
+        }
       });
-      if (markers.length) allMap.fitBounds(L.featureGroup(markers).getBounds().pad(0.2), { maxZoom: 16 });
+      if (localMarkers.length) {
+        var bounds = L.featureGroup(localMarkers).getBounds();
+        bounds.extend(brgyCenter);
+        allMap.fitBounds(bounds.pad(0.22), { maxZoom: 16 });
+      } else {
+        allMap.setView(brgyCenter, 15);
+      }
+      var allRecenter = document.getElementById('map-all-recenter');
+      if (allRecenter) {
+        allRecenter.addEventListener('click', function () {
+          allMap.setView(brgyCenter, 15);
+        });
+      }
       attachMapSearch(all, allMap, function (lat, lng) {
         allMap.setView([lat, lng], 17);
       }, 'Jump to place or lat, lng...');
@@ -1369,7 +1393,7 @@ header('X-Content-Type-Options: nosniff');
     // 10d. Admin Pin & Dispatch: click/drag/search to pin destination + filter existing reports
     var dispatchEl = document.getElementById('dispatch-map');
     if (dispatchEl && !dispatchEl._leafletMap) {
-      var dMap = L.map(dispatchEl, mapOpts).setView(centerOf(dispatchEl), dispatchEl.dataset.pin === '1' ? 16 : 14);
+      var dMap = L.map(dispatchEl, mapOpts).setView(centerOf(dispatchEl), dispatchEl.dataset.pin === '1' ? 16 : 15);
       attachMapLifecycle(dispatchEl, dMap, addTiles(dMap));
       var dLatIn = document.getElementById('dispatch-lat');
       var dLngIn = document.getElementById('dispatch-lng');
@@ -1525,7 +1549,7 @@ header('X-Content-Type-Options: nosniff');
           var cLat = parseFloat(dispatchEl.dataset.centerLat || '');
           var cLng = parseFloat(dispatchEl.dataset.centerLng || '');
           var targetCenter = (!isNaN(cLat) && !isNaN(cLng)) ? [cLat, cLng] : centerOf(dispatchEl);
-          dMap.setView(targetCenter, 14);
+          dMap.setView(targetCenter, 15);
         });
       }
 
@@ -4121,12 +4145,14 @@ header('X-Content-Type-Options: nosniff');
           var emailEl = document.getElementById('res-edit-email');
           var phoneEl = document.getElementById('res-edit-phone');
           var addrEl = document.getElementById('res-edit-address');
+          var pwEl = document.getElementById('res-edit-password');
           var roleEl = document.getElementById('res-edit-role');
           if (idEl) idEl.value = btn.getAttribute('data-id') || '';
           if (nameEl) nameEl.value = btn.getAttribute('data-name') || '';
           if (emailEl) emailEl.value = btn.getAttribute('data-email') || '';
           if (phoneEl) phoneEl.value = btn.getAttribute('data-phone') || '';
           if (addrEl) addrEl.value = btn.getAttribute('data-address') || '';
+          if (pwEl) pwEl.value = '';
           if (roleEl) {
             roleEl.value = btn.getAttribute('data-role') || 'resident';
             roleEl.dispatchEvent(new Event('change'));

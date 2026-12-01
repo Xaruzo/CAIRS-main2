@@ -12,7 +12,7 @@ if (!$r) {
     redirectTo('admin/reports.php');
 }
 
-$volStmt = pdo()->prepare("SELECT * FROM users WHERE role = 'volunteer' AND (status = 'active' OR id = ?) ORDER BY full_name ASC");
+$volStmt = pdo()->prepare("SELECT * FROM users WHERE role = 'volunteer' AND ((status = 'active' AND deleted_at IS NULL) OR id = ?) ORDER BY full_name ASC");
 $volStmt->execute([(int) ($r['volunteer_id'] ?? 0)]);
 $vols = $volStmt->fetchAll();
 $statuses = ['pending', 'assigned', 'in_progress', 'resolved', 'rejected'];
@@ -121,7 +121,7 @@ require __DIR__ . '/../includes/header.php';
       <label for="volunteer_id">Volunteer</label>
       <select id="volunteer_id" name="volunteer_id">
         <option value="0">Not assigned</option>
-        <?php foreach ($vols as $v): ?><option value="<?= (int) $v['id'] ?>" <?= (int) $r['volunteer_id'] === (int) $v['id'] ? 'selected' : '' ?>><?= e($v['full_name']) ?><?= $v['status'] !== 'active' ? ' (inactive)' : '' ?></option><?php endforeach; ?>
+        <?php foreach ($vols as $v): ?><option value="<?= (int) $v['id'] ?>" <?= (int) $r['volunteer_id'] === (int) $v['id'] ? 'selected' : '' ?>><?= e($v['full_name']) ?><?= !empty($v['deleted_at']) ? ' (archived)' : ($v['status'] !== 'active' ? ' (inactive)' : '') ?></option><?php endforeach; ?>
       </select>
       <label for="priority">Priority</label>
       <select id="priority" name="priority">

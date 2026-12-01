@@ -8,7 +8,7 @@ if ($u = syncActiveUser()) {
 }
 
 $site = setting('site_name', 'CAIRS');
-$barangay = setting('barangay_name', 'your barangay');
+$barangay = setting('barangay_name', 'Barangay Victoria, Tago, Surigao del Sur');
 $resolved = (int) pdo()->query("SELECT COUNT(*) FROM reports WHERE status = 'resolved'")->fetchColumn();
 $active = (int) pdo()->query("SELECT COUNT(*) FROM reports WHERE status IN ('pending', 'assigned', 'in_progress')")->fetchColumn();
 $total = (int) pdo()->query('SELECT COUNT(*) FROM reports')->fetchColumn();
@@ -67,21 +67,21 @@ require __DIR__ . '/includes/header.php';
         <div class="dispatch-list">
           <div class="dispatch-row">
             <div class="dispatch-main">
-              <span class="dispatch-meta">CAIRS-00128 &middot; Purok 5</span>
-              <strong>Broken streetlight on Rizal St.</strong>
+              <span class="dispatch-meta">CAIRS-00128 &middot; Purok Pinya</span>
+              <strong>Broken streetlight in Purok Pinya</strong>
             </div>
             <span class="badge s-pending">Pending</span>
           </div>
           <div class="dispatch-row">
             <div class="dispatch-main">
-              <span class="dispatch-meta">CAIRS-00127 &middot; Purok 3</span>
-              <strong>Drainage clearing near covered court</strong>
+              <span class="dispatch-meta">CAIRS-00127 &middot; Brgy. Victoria</span>
+              <strong>Drainage clearing near Barangay Hall</strong>
             </div>
             <span class="badge s-in_progress">In Progress</span>
           </div>
           <div class="dispatch-row">
             <div class="dispatch-main">
-              <span class="dispatch-meta">CAIRS-00126 &middot; Alley 4</span>
+              <span class="dispatch-meta">CAIRS-00126 &middot; Tago, Surigao del Sur</span>
               <strong>Missed garbage pickup</strong>
             </div>
             <span class="badge s-resolved">Resolved</span>

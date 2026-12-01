@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS `users` (
   `avatar_style` VARCHAR(30) NOT NULL DEFAULT 'initials',
   `avatar_shape` ENUM('circle', 'badge') NOT NULL DEFAULT 'circle',
   `avatar_url` VARCHAR(500) NULL,
+  `deleted_at` DATETIME NULL DEFAULT NULL,
+  `deleted_by` INT UNSIGNED NULL DEFAULT NULL,
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
@@ -101,10 +103,10 @@ INSERT IGNORE INTO `categories` (`id`, `name`) VALUES
 
 INSERT IGNORE INTO `settings` (`k`, `v`) VALUES
   ('site_name', 'CAIRS'),
-  ('barangay_name', 'Barangay Sample'),
+  ('barangay_name', 'Barangay Victoria, Tago, Surigao del Sur'),
   ('contact_phone', '0912-345-6789'),
-  ('map_lat', '8.4542'),
-  ('map_lng', '124.6319'),
+  ('map_lat', '9.0211'),
+  ('map_lng', '126.2317'),
   ('sms_enabled', '0'),
   ('sms_api_key', ''),
   ('sms_sender', ''),
