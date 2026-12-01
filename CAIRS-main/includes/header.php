@@ -190,12 +190,14 @@ $pageDesc = "{$site} - Community Assistance and Incident Reporting System for ba
           <div class="notif-pop-head">
             <div class="notif-pop-title">
               <span class="notif-pop-ic"><?= icon('bell', 16) ?></span>
-              <strong>Notifications</strong>
-              <span class="notif-new-pill" id="notif-new-pill"<?= $unread ? '' : ' hidden' ?>><?= $unread ?> New</span>
+              <div class="notif-pop-title-copy">
+                <strong>Notifications</strong>
+                <span class="notif-pop-sub<?= $unread ? ' has-unread' : '' ?>" id="notif-new-pill"><?= $unread ? ($unread . ' unread') : 'All caught up' ?></span>
+              </div>
             </div>
             <div class="notif-pop-actions">
               <button type="button" class="notif-head-btn" id="notif-mark-all" title="Mark all as read"><?= icon('check-double', 14) ?><span>Mark read</span></button>
-              <button type="button" class="notif-head-ic" id="notif-clear-all" aria-label="Clear notifications" title="Clear all notifications"><?= icon('trash', 15) ?></button>
+              <button type="button" class="notif-head-ic is-danger" id="notif-clear-all" aria-label="Clear notifications" title="Clear all notifications"><?= icon('trash', 15) ?></button>
               <button type="button" class="notif-head-ic" id="notif-close" aria-label="Close notifications" title="Close"><?= icon('x', 16) ?></button>
             </div>
           </div>

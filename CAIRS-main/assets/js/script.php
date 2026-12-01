@@ -1681,8 +1681,9 @@ header('X-Content-Type-Options: nosniff');
     }
     var pill = $('#notif-new-pill');
     if (pill) {
-      pill.textContent = n + ' New';
-      pill.hidden = !(n > 0);
+      pill.textContent = n > 0 ? (n + ' unread') : 'All caught up';
+      pill.classList.toggle('has-unread', n > 0);
+      pill.hidden = false;
     }
   }
 
