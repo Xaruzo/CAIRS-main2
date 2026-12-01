@@ -332,40 +332,47 @@ require __DIR__ . '/../includes/header.php';
       <?php endif; ?>
     </td>
     <td class="act" data-label="Actions">
-      <div class="row-actions">
-        <?php if ($isArchived): ?>
-          <form method="post" data-confirm="Restore this volunteer account? They will be reactivated and able to receive dispatches.">
-            <?= csrfField() ?>
-            <input type="hidden" name="action" value="restore">
-            <input type="hidden" name="id" value="<?= (int) $volUser['id'] ?>">
-            <button class="btn ghost small" type="submit"><?= icon('check', 14) ?> Restore</button>
-          </form>
-        <?php else: ?>
-          <button type="button" class="btn ghost small"
-                  data-vol-edit
-                  data-modal-open="vol-edit-modal"
-                  data-id="<?= (int) $volUser['id'] ?>"
-                  data-name="<?= e($volUser['full_name']) ?>"
-                  data-email="<?= e($volUser['email']) ?>"
-                  data-phone="<?= e($volUser['phone'] ?? '') ?>"
-                  data-address="<?= e($volUser['address'] ?? '') ?>"
-                  data-role="<?= e($volUser['role']) ?>">
-            <?= icon('edit', 14) ?> Edit
-          </button>
-          <?php if ($volUser['status'] === 'active'): ?>
-            <a class="btn ghost small" href="dispatch.php"><?= icon('radar', 14) ?> Dispatch</a>
+      <div class="row-menu">
+        <button type="button" class="row-menu-trigger" data-row-menu-btn aria-haspopup="menu" aria-expanded="false" aria-label="Actions for <?= e($volUser['full_name']) ?>">
+          <?= icon('more-vertical', 16) ?>
+          <span class="row-menu-label">Actions</span>
+        </button>
+        <div class="row-menu-list" role="menu" hidden>
+          <?php if ($isArchived): ?>
+            <form method="post" data-confirm="Restore this volunteer account? They will be reactivated and able to receive dispatches.">
+              <?= csrfField() ?>
+              <input type="hidden" name="action" value="restore">
+              <input type="hidden" name="id" value="<?= (int) $volUser['id'] ?>">
+              <button class="row-menu-item is-success" type="submit" role="menuitem"><?= icon('check', 15) ?><span>Restore volunteer</span></button>
+            </form>
+          <?php else: ?>
+            <button type="button" class="row-menu-item" role="menuitem"
+                    data-vol-edit
+                    data-modal-open="vol-edit-modal"
+                    data-id="<?= (int) $volUser['id'] ?>"
+                    data-name="<?= e($volUser['full_name']) ?>"
+                    data-email="<?= e($volUser['email']) ?>"
+                    data-phone="<?= e($volUser['phone'] ?? '') ?>"
+                    data-address="<?= e($volUser['address'] ?? '') ?>"
+                    data-role="<?= e($volUser['role']) ?>">
+              <?= icon('edit', 15) ?><span>Edit profile</span>
+            </button>
+            <?php if ($volUser['status'] === 'active'): ?>
+              <a class="row-menu-item" href="dispatch.php" role="menuitem"><?= icon('radar', 15) ?><span>Pin &amp; Dispatch</span></a>
+            <?php endif; ?>
+            <form method="post" data-confirm="<?= $volUser['status'] === 'active' ? 'Deactivate this volunteer? They will no longer receive assignments.' : 'Reactivate this volunteer account?' ?>">
+              <?= csrfField() ?>
+              <input type="hidden" name="action" value="toggle"><input type="hidden" name="id" value="<?= (int) $volUser['id'] ?>">
+              <button class="row-menu-item" type="submit" role="menuitem"><?= icon('power', 15) ?><span><?= $volUser['status'] === 'active' ? 'Deactivate' : 'Activate' ?></span></button>
+            </form>
+            <div class="row-menu-sep" role="separator"></div>
+            <form method="post" data-confirm="Soft delete this volunteer account? Past dispatch records are preserved and they can be restored from the Archived filter.">
+              <?= csrfField() ?>
+              <input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= (int) $volUser['id'] ?>">
+              <button class="row-menu-item is-danger" type="submit" role="menuitem" aria-label="Delete volunteer"><?= icon('trash', 15) ?><span>Delete</span></button>
+            </form>
           <?php endif; ?>
-          <form method="post" data-confirm="<?= $volUser['status'] === 'active' ? 'Deactivate this volunteer? They will no longer receive assignments.' : 'Reactivate this volunteer account?' ?>">
-            <?= csrfField() ?>
-            <input type="hidden" name="action" value="toggle"><input type="hidden" name="id" value="<?= (int) $volUser['id'] ?>">
-            <button class="btn ghost small" type="submit"><?= $volUser['status'] === 'active' ? 'Deactivate' : 'Activate' ?></button>
-          </form>
-          <form method="post" data-confirm="Archive (soft delete) this volunteer? Past dispatch records are preserved and they can be restored from the Archived filter.">
-            <?= csrfField() ?>
-            <input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= (int) $volUser['id'] ?>">
-            <button class="btn danger small" type="submit" aria-label="Archive volunteer"><?= icon('trash', 14) ?> Delete</button>
-          </form>
-        <?php endif; ?>
+        </div>
       </div>
     </td>
   </tr>

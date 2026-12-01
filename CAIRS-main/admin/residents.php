@@ -309,39 +309,46 @@ require __DIR__ . '/../includes/header.php';
         <?php endif; ?>
       </td>
       <td class="act" data-label="Actions">
-        <div class="row-actions">
-          <?php if ($isArchived): ?>
-            <form method="post" data-confirm="Restore this resident account? They will be reactivated and able to sign in again.">
-              <?= csrfField() ?>
-              <input type="hidden" name="action" value="restore">
-              <input type="hidden" name="id" value="<?= (int) $resUser['id'] ?>">
-              <button class="btn ghost small" type="submit"><?= icon('check', 14) ?> Restore</button>
-            </form>
-          <?php else: ?>
-            <button type="button" class="btn ghost small"
-                    data-res-edit
-                    data-modal-open="res-edit-modal"
-                    data-id="<?= (int) $resUser['id'] ?>"
-                    data-name="<?= e($resUser['full_name']) ?>"
-                    data-email="<?= e($resUser['email']) ?>"
-                    data-phone="<?= e($resUser['phone'] ?? '') ?>"
-                    data-address="<?= e($resUser['address'] ?? '') ?>"
-                    data-role="<?= e($resUser['role']) ?>">
-              <?= icon('edit', 14) ?> Edit
-            </button>
-            <form method="post" data-confirm="<?= $resUser['status'] === 'active' ? 'Deactivate this resident account? They will not be able to log in.' : 'Reactivate this resident account?' ?>">
-              <?= csrfField() ?>
-              <input type="hidden" name="action" value="toggle">
-              <input type="hidden" name="id" value="<?= (int) $resUser['id'] ?>">
-              <button class="btn ghost small" type="submit"><?= $resUser['status'] === 'active' ? 'Deactivate' : 'Activate' ?></button>
-            </form>
-            <form method="post" data-confirm="Archive (soft delete) this resident account? Their report history is preserved and they can be restored from the Archived filter.">
-              <?= csrfField() ?>
-              <input type="hidden" name="action" value="delete">
-              <input type="hidden" name="id" value="<?= (int) $resUser['id'] ?>">
-              <button class="btn danger small" type="submit" aria-label="Archive resident"><?= icon('trash', 14) ?> Delete</button>
-            </form>
-          <?php endif; ?>
+        <div class="row-menu">
+          <button type="button" class="row-menu-trigger" data-row-menu-btn aria-haspopup="menu" aria-expanded="false" aria-label="Actions for <?= e($resUser['full_name']) ?>">
+            <?= icon('more-vertical', 16) ?>
+            <span class="row-menu-label">Actions</span>
+          </button>
+          <div class="row-menu-list" role="menu" hidden>
+            <?php if ($isArchived): ?>
+              <form method="post" data-confirm="Restore this resident account? They will be reactivated and able to sign in again.">
+                <?= csrfField() ?>
+                <input type="hidden" name="action" value="restore">
+                <input type="hidden" name="id" value="<?= (int) $resUser['id'] ?>">
+                <button class="row-menu-item is-success" type="submit" role="menuitem"><?= icon('check', 15) ?><span>Restore</span></button>
+              </form>
+            <?php else: ?>
+              <button type="button" class="row-menu-item" role="menuitem"
+                      data-res-edit
+                      data-modal-open="res-edit-modal"
+                      data-id="<?= (int) $resUser['id'] ?>"
+                      data-name="<?= e($resUser['full_name']) ?>"
+                      data-email="<?= e($resUser['email']) ?>"
+                      data-phone="<?= e($resUser['phone'] ?? '') ?>"
+                      data-address="<?= e($resUser['address'] ?? '') ?>"
+                      data-role="<?= e($resUser['role']) ?>">
+                <?= icon('edit', 15) ?><span>Edit</span>
+              </button>
+              <form method="post" data-confirm="<?= $resUser['status'] === 'active' ? 'Deactivate this resident account? They will not be able to log in.' : 'Reactivate this resident account?' ?>">
+                <?= csrfField() ?>
+                <input type="hidden" name="action" value="toggle">
+                <input type="hidden" name="id" value="<?= (int) $resUser['id'] ?>">
+                <button class="row-menu-item" type="submit" role="menuitem"><?= icon('power', 15) ?><span><?= $resUser['status'] === 'active' ? 'Deactivate' : 'Activate' ?></span></button>
+              </form>
+              <div class="row-menu-sep" role="separator"></div>
+              <form method="post" data-confirm="Soft delete this resident account? Their report history is preserved and they can be restored from the Archived filter.">
+                <?= csrfField() ?>
+                <input type="hidden" name="action" value="delete">
+                <input type="hidden" name="id" value="<?= (int) $resUser['id'] ?>">
+                <button class="row-menu-item is-danger" type="submit" role="menuitem" aria-label="Delete resident"><?= icon('trash', 15) ?><span>Delete</span></button>
+              </form>
+            <?php endif; ?>
+          </div>
         </div>
       </td>
     </tr>
