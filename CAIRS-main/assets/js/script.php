@@ -4273,17 +4273,39 @@ header('X-Content-Type-Options: nosniff');
       }
     }
 
+    function fallbackAvatarElement(el, displayName) {
+      if (!el) return;
+      var statusNode = $('.avatar-status', el);
+      var styleId = el.getAttribute('data-avatar-style') || 'initials';
+      if (!/^(initials|indigo|emerald|amber|rose)$/.test(styleId)) styleId = 'initials';
+      var init = el.getAttribute('data-avatar-initials') || computeInitials(displayName || 'User');
+      el.classList.remove('av-has-img');
+      ALL_BADGE_CLASSES.forEach(function (c) { el.classList.remove(c); });
+      el.classList.add('av-style-' + styleId);
+      el.textContent = '';
+      var span = document.createElement('span');
+      span.setAttribute('data-user-initials', '');
+      span.textContent = init;
+      el.appendChild(span);
+      if (statusNode) el.appendChild(statusNode);
+    }
+
     function applyAvatarToElement(el, state, displayName) {
       if (!el) return;
       var statusNode = $('.avatar-status', el);
       var keepStatus = Boolean(statusNode);
+      var init = computeInitials(displayName);
+      var styleId = state.avatar_style || 'initials';
+      var fallbackStyle = /^(initials|indigo|emerald|amber|rose)$/.test(styleId) ? styleId : 'initials';
+
+      el.setAttribute('data-avatar-initials', init);
+      el.setAttribute('data-avatar-style', fallbackStyle);
 
       el.classList.remove('av-shape-circle', 'av-shape-badge', 'av-has-img');
       ALL_BADGE_CLASSES.forEach(function (c) { el.classList.remove(c); });
       el.classList.add(state.avatar_shape === 'badge' ? 'av-shape-badge' : 'av-shape-circle');
 
       var imgSrc = state.avatar_type === 'image' ? (state.avatar_data || state.avatar_url) : '';
-      var styleId = state.avatar_style || 'initials';
       var badgeImgSrc = !imgSrc ? (BADGE_IMAGES[styleId] || '') : '';
       el.textContent = '';
 
@@ -4292,14 +4314,17 @@ header('X-Content-Type-Options: nosniff');
         var img = document.createElement('img');
         img.className = 'avatar-img';
         img.referrerPolicy = 'no-referrer';
-        img.src = appUrl(imgSrc || badgeImgSrc);
         img.alt = imgSrc ? (displayName || '') : (styleId + ' badge');
+        img.addEventListener('error', function () {
+          fallbackAvatarElement(el, displayName);
+        });
+        img.src = appUrl(imgSrc || badgeImgSrc);
         el.appendChild(img);
       } else {
-        el.classList.add('av-style-' + styleId);
+        el.classList.add('av-style-' + fallbackStyle);
         var span = document.createElement('span');
         span.setAttribute('data-user-initials', '');
-        span.textContent = computeInitials(displayName);
+        span.textContent = init;
         el.appendChild(span);
       }
       if (keepStatus) el.appendChild(statusNode);
@@ -5571,7 +5596,45 @@ header('X-Content-Type-Options: nosniff');
   }
 
 
+  function initAvatarImageFallback() {
+    document.addEventListener('error', function (ev) {
+      var img = ev && ev.target;
+      if (!img || img.tagName !== 'IMG') return;
+      if (img.classList.contains('avatar-img')) {
+        var av = img.closest('[data-user-avatar]');
+        if (!av) return;
+        var statusNode = $('.avatar-status', av);
+        var styleId = av.getAttribute('data-avatar-style') || 'initials';
+        if (!/^(initials|indigo|emerald|amber|rose)$/.test(styleId)) styleId = 'initials';
+        var init = av.getAttribute('data-avatar-initials') || '';
+        if (!init) {
+          var words = String(img.alt || '').trim().split(/\s+/).filter(Boolean).slice(0, 2);
+          init = words.map(function (w) { return w.charAt(0).toUpperCase(); }).join('') || '?';
+        }
+        av.classList.remove('av-has-img');
+        ['av-style-initials', 'av-style-indigo', 'av-style-emerald', 'av-style-amber', 'av-style-rose',
+         'av-style-shield', 'av-style-responder', 'av-style-rings', 'av-style-shapes', 'av-style-grid'].forEach(function (c) {
+          av.classList.remove(c);
+        });
+        av.classList.add('av-style-' + styleId);
+        av.textContent = '';
+        var span = document.createElement('span');
+        span.setAttribute('data-user-initials', '');
+        span.textContent = init;
+        av.appendChild(span);
+        if (statusNode) av.appendChild(statusNode);
+      } else if (img.classList.contains('pm-badge-img')) {
+        var dot = img.parentElement;
+        if (dot) {
+          dot.classList.remove('av-has-img');
+          dot.innerHTML = '<span data-user-initials>?</span>';
+        }
+      }
+    }, true);
+  }
+
   /* START ---------------------------------------------------------------- */
+  initAvatarImageFallback();
   initTheme();
   initSidebar();
   initDropdowns();

@@ -177,7 +177,7 @@ require __DIR__ . '/../includes/header.php';
   ?>
   <tr class="<?= $rowCls ?>">
     <td data-label="Reference"><span class="ref-cell"><?php if ($dotCls): ?><i class="row-dot <?= $dotCls ?>" title="<?= e($dotLabel) ?>" aria-label="<?= e($dotLabel) ?>"></i><?php endif; ?><?= refNo($r['id']) ?></span></td>
-    <td data-label="Title"><span class="row-title"><?= e($r['title']) ?></span><?php if (!empty($r['is_sos'])): ?> <span class="badge sos">SOS</span><?php endif; ?></td>
+    <td data-label="Title"><span class="title-cell"><span class="row-title"><?= e($r['title']) ?></span><?php if (!empty($r['is_sos'])): ?><span class="badge sos">SOS</span><?php endif; ?></span></td>
     <td data-label="Category"><?= e($r['category']) ?></td>
     <td data-label="Resident"><?= e($r['resident_name']) ?></td>
     <td data-label="Volunteer"><?= e($r['volunteer_name'] ?: '-') ?></td>

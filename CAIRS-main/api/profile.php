@@ -31,6 +31,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if (session_status() === PHP_SESSION_ACTIVE) {
         session_write_close();
     }
+    $getAvatarType = ($u['avatar_type'] ?? 'badge') === 'image' ? 'image' : 'badge';
+    $getAvatarUrl = $getAvatarType === 'image' ? sanitizeAvatarUrl($u['avatar_url'] ?? '') : '';
+    if ($getAvatarUrl !== '' && str_starts_with($getAvatarUrl, '/assets/') && !localAssetExists($getAvatarUrl)) {
+        $getAvatarType = 'badge';
+        $getAvatarUrl = '';
+    }
     echo json_encode([
         'full_name' => $u['full_name'],
         'email' => $u['email'],
@@ -40,10 +46,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         'created_at' => $u['created_at'],
         'created_fmt' => fmtDate($u['created_at']),
         'initials' => initials($u['full_name']),
-        'avatar_type' => ($u['avatar_type'] ?? 'badge') === 'image' ? 'image' : 'badge',
+        'avatar_type' => $getAvatarType,
         'avatar_style' => $u['avatar_style'] ?? 'initials',
         'avatar_shape' => ($u['avatar_shape'] ?? 'circle') === 'badge' ? 'badge' : 'circle',
-        'avatar_url' => sanitizeAvatarUrl($u['avatar_url'] ?? ''),
+        'avatar_url' => $getAvatarUrl,
     ]);
     exit;
 }

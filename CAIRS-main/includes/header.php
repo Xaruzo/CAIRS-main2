@@ -5,6 +5,12 @@ require_once __DIR__ . '/helpers.php';
 
 $site = setting('site_name', 'CAIRS');
 $u = syncActiveUser();
+$rawAvatarType = ($u && ($u['avatar_type'] ?? 'badge') === 'image') ? 'image' : 'badge';
+$rawAvatarUrl = ($u && $rawAvatarType === 'image') ? sanitizeAvatarUrl($u['avatar_url'] ?? '') : '';
+if ($rawAvatarUrl !== '' && str_starts_with($rawAvatarUrl, '/assets/') && !localAssetExists($rawAvatarUrl)) {
+    $rawAvatarType = 'badge';
+    $rawAvatarUrl = '';
+}
 $userProfile = $u ? [
     'full_name' => $u['full_name'],
     'email' => $u['email'],
@@ -12,10 +18,10 @@ $userProfile = $u ? [
     'phone' => $u['phone'] ?? '',
     'address' => $u['address'] ?? '',
     'created_at' => $u['created_at'] ?? '',
-    'avatar_type' => ($u['avatar_type'] ?? 'badge') === 'image' ? 'image' : 'badge',
+    'avatar_type' => $rawAvatarType,
     'avatar_style' => $u['avatar_style'] ?? 'initials',
     'avatar_shape' => ($u['avatar_shape'] ?? 'circle') === 'badge' ? 'badge' : 'circle',
-    'avatar_url' => sanitizeAvatarUrl($u['avatar_url'] ?? ''),
+    'avatar_url' => $rawAvatarUrl,
 ] : null;
 
 $unread = 0;

@@ -291,6 +291,17 @@ function icon(string $name, int $size = 20): string
     return '<svg class="icon" width="' . $size . '" height="' . $size . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' . ($p[$name] ?? $p['file']) . '</svg>';
 }
 
+function localAssetExists(string $relPath): bool
+{
+    $clean = '/' . ltrim((string) (strtok($relPath, '?#') ?: ''), '/');
+    if (!str_starts_with($clean, '/assets/')) {
+        return false;
+    }
+    $base = realpath(__DIR__ . '/..');
+    $full = realpath(__DIR__ . '/..' . $clean);
+    return $base !== false && $full !== false && str_starts_with($full, $base . DIRECTORY_SEPARATOR) && is_file($full);
+}
+
 function renderAvatar(?array $profile, string $extraClass = '', bool $withStatus = false): string
 {
     $name = (string) ($profile['full_name'] ?? '');
@@ -301,6 +312,9 @@ function renderAvatar(?array $profile, string $extraClass = '', bool $withStatus
     $styleId = in_array($profile['avatar_style'] ?? '', $styleIds, true) ? $profile['avatar_style'] : 'initials';
     $shape = ($profile['avatar_shape'] ?? 'circle') === 'badge' ? 'badge' : 'circle';
     $imgUrl = $type === 'image' ? sanitizeAvatarUrl($profile['avatar_url'] ?? '') : '';
+    if ($imgUrl !== '' && str_starts_with($imgUrl, '/assets/') && !localAssetExists($imgUrl)) {
+        $imgUrl = '';
+    }
 
     $styleMeta = $styles[0];
     foreach ($styles as $s) {
@@ -310,17 +324,20 @@ function renderAvatar(?array $profile, string $extraClass = '', bool $withStatus
         }
     }
 
+    $badgeImg = ($styleMeta['kind'] ?? '') === 'image' ? (string) ($styleMeta['img'] ?? '') : '';
+    $hasBadgeImg = $imgUrl === '' && $badgeImg !== '' && localAssetExists($badgeImg);
+    $fallbackStyle = ($styleMeta['kind'] ?? '') === 'initials' ? $styleId : 'initials';
+
     $classes = ['avatar'];
     if ($extraClass !== '') $classes[] = $extraClass;
     $classes[] = $shape === 'badge' ? 'av-shape-badge' : 'av-shape-circle';
-    $hasBadgeImg = $imgUrl === '' && ($styleMeta['kind'] ?? '') === 'image';
-    $classes[] = ($imgUrl !== '' || $hasBadgeImg) ? 'av-has-img' : 'av-style-' . $styleId;
+    $classes[] = ($imgUrl !== '' || $hasBadgeImg) ? 'av-has-img' : 'av-style-' . (($styleMeta['kind'] ?? '') === 'icon' ? $styleId : $fallbackStyle);
 
     if ($imgUrl !== '') {
         $imgSrc = str_starts_with($imgUrl, '/assets/') ? BASE_URL . $imgUrl : $imgUrl;
         $inner = '<img class="avatar-img" src="' . e($imgSrc) . '" alt="' . e($name) . '" referrerpolicy="no-referrer">';
-    } elseif (($styleMeta['kind'] ?? '') === 'image') {
-        $inner = '<img class="avatar-img" src="' . e(BASE_URL . $styleMeta['img']) . '" alt="' . e($styleMeta['label'] . ' badge') . '" referrerpolicy="no-referrer">';
+    } elseif ($hasBadgeImg) {
+        $inner = '<img class="avatar-img" src="' . e(BASE_URL . $badgeImg) . '" alt="' . e($styleMeta['label'] . ' badge') . '" referrerpolicy="no-referrer">';
     } elseif (($styleMeta['kind'] ?? '') === 'icon') {
         $sz = str_contains($extraClass, 'avatar-xl') ? 28 : (str_contains($extraClass, 'avatar-lg') ? 22 : 17);
         $inner = '<span class="avatar-glyph" aria-hidden="true">' . icon($styleMeta['ic'], $sz) . '</span>';
@@ -329,7 +346,7 @@ function renderAvatar(?array $profile, string $extraClass = '', bool $withStatus
     }
 
     $statusHtml = $withStatus ? '<i class="avatar-status" aria-hidden="true"></i>' : '';
-    return '<span class="' . implode(' ', $classes) . '" data-user-avatar>' . $inner . $statusHtml . '</span>';
+    return '<span class="' . implode(' ', $classes) . '" data-user-avatar data-avatar-initials="' . e($init) . '" data-avatar-style="' . e($fallbackStyle) . '">' . $inner . $statusHtml . '</span>';
 }
 
 function greeting(): string

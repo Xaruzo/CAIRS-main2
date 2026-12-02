@@ -54,7 +54,7 @@ require __DIR__ . '/../includes/header.php';
   ?>
   <tr class="<?= $rowCls ?>">
     <td><span class="ref-cell"><?php if ($dotCls): ?><i class="row-dot <?= $dotCls ?>" title="<?= e($dotLabel) ?>" aria-label="<?= e($dotLabel) ?>"></i><?php endif; ?><?= refNo($r['id']) ?></span></td>
-    <td><span class="row-title"><?= e($r['title']) ?></span><?php if (!empty($r['is_sos'])): ?> <span class="badge sos">SOS</span><?php endif; ?></td>
+    <td data-label="Title"><span class="title-cell"><span class="row-title"><?= e($r['title']) ?></span><?php if (!empty($r['is_sos'])): ?><span class="badge sos">SOS</span><?php endif; ?></span></td>
     <td><?= e($r['category']) ?></td>
     <td><?= e($r['location']) ?></td>
     <td><?= prio($r['priority']) ?></td>

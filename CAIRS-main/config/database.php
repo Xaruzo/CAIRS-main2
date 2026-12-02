@@ -11,7 +11,13 @@ if (!defined('BASE_URL')) {
         if ($cairsDocRootReal !== false) {
             $cairsDoc = rtrim(str_replace('\\', '/', $cairsDocRootReal), '/');
             $cairsApp = str_replace('\\', '/', $cairsAppRoot);
-            define('BASE_URL', str_starts_with($cairsApp, $cairsDoc . '/') ? substr($cairsApp, strlen($cairsDoc)) : '');
+            if (PHP_OS_FAMILY === 'Windows') {
+                if (strlen($cairsApp) > strlen($cairsDoc) && strncasecmp($cairsApp, $cairsDoc . '/', strlen($cairsDoc) + 1) === 0) {
+                    define('BASE_URL', substr($cairsApp, strlen($cairsDoc)));
+                }
+            } elseif (str_starts_with($cairsApp, $cairsDoc . '/')) {
+                define('BASE_URL', substr($cairsApp, strlen($cairsDoc)));
+            }
         }
     }
     if (!defined('BASE_URL')) {
