@@ -42,12 +42,27 @@ require __DIR__ . '/../includes/header.php';
 </form>
 <div class="card tablewrap">
 <?php if (!$rows): ?><p class="empty">Nothing here.</p><?php else: ?>
-<table>
-  <tr><th>Ref</th><th>Title</th><th>Category</th><th>Location</th><th>Priority</th><th>Status</th><th class="act">Action</th></tr>
-  <?php foreach ($rows as $r): ?>
-  <tr><td><?= refNo($r['id']) ?></td><td><?= e($r['title']) ?></td><td><?= e($r['category']) ?></td><td><?= e($r['location']) ?></td>
-      <td><?= prio($r['priority']) ?></td><td><?= badge($r['status']) ?></td><td class="act"><a href="report_details.php?id=<?= (int) $r['id'] ?>">Open</a></td></tr>
+<table class="reports-table">
+  <thead><tr><th>Ref</th><th>Title</th><th>Category</th><th>Location</th><th>Priority</th><th>Status</th><th class="act">Action</th></tr></thead>
+  <tbody>
+  <?php foreach ($rows as $r):
+      $isActiveSos = !empty($r['is_sos']) && in_array($r['status'], ['assigned', 'in_progress'], true);
+      $isNewAssign = $r['status'] === 'assigned';
+      $rowCls = $isActiveSos ? 'row-sos' : ($isNewAssign ? 'row-assigned' : '');
+      $dotCls = $isActiveSos ? 'is-sos' : ($isNewAssign ? 'is-assigned' : '');
+      $dotLabel = $isActiveSos ? 'Active SOS dispatch' : ($isNewAssign ? 'New assignment' : '');
+  ?>
+  <tr class="<?= $rowCls ?>">
+    <td><span class="ref-cell"><?php if ($dotCls): ?><i class="row-dot <?= $dotCls ?>" title="<?= e($dotLabel) ?>" aria-label="<?= e($dotLabel) ?>"></i><?php endif; ?><?= refNo($r['id']) ?></span></td>
+    <td><span class="row-title"><?= e($r['title']) ?></span><?php if (!empty($r['is_sos'])): ?> <span class="badge sos">SOS</span><?php endif; ?></td>
+    <td><?= e($r['category']) ?></td>
+    <td><?= e($r['location']) ?></td>
+    <td><?= prio($r['priority']) ?></td>
+    <td><?= badge($r['status']) ?></td>
+    <td class="act"><a href="report_details.php?id=<?= (int) $r['id'] ?>">Open</a></td>
+  </tr>
   <?php endforeach; ?>
+  </tbody>
 </table>
 <?php endif; ?>
 </div>

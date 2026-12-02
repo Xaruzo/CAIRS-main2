@@ -7,6 +7,7 @@ $user = requireRole('admin');
 $status = (string) ($_GET['status'] ?? '');
 $cat = (int) ($_GET['category'] ?? 0);
 $q = trim((string) ($_GET['q'] ?? ''));
+$sosOnly = isset($_GET['sos']) && $_GET['sos'] === '1';
 $exporting = isset($_GET['export']);
 
 $sql = 'SELECT r.*, COALESCE(c.name, "Other") AS category,
@@ -19,6 +20,9 @@ $sql = 'SELECT r.*, COALESCE(c.name, "Other") AS category,
         WHERE 1=1';
 $params = [];
 
+if ($sosOnly) {
+    $sql .= " AND r.is_sos = 1 AND r.status IN ('pending','assigned','in_progress')";
+}
 if ($status !== '') {
     $sql .= ' AND r.status = ?';
     $params[] = $status;
@@ -84,11 +88,22 @@ if ($exporting) {
     exit;
 }
 
+$qCounts = pdo()->query(
+    "SELECT COUNT(*) AS total_cnt,
+            COALESCE(SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END), 0) AS pend_cnt,
+            COALESCE(SUM(CASE WHEN is_sos = 1 AND status IN ('pending','assigned','in_progress') THEN 1 ELSE 0 END), 0) AS sos_cnt
+     FROM reports"
+)->fetch();
+$totalAllCnt = (int) ($qCounts['total_cnt'] ?? 0);
+$pendingAllCnt = (int) ($qCounts['pend_cnt'] ?? 0);
+$sosAllCnt = (int) ($qCounts['sos_cnt'] ?? 0);
+
 $cats = pdo()->query('SELECT * FROM categories ORDER BY name ASC')->fetchAll();
 $exportParams = [];
 if ($q !== '') $exportParams['q'] = $q;
 if ($status !== '') $exportParams['status'] = $status;
 if ($cat > 0) $exportParams['category'] = $cat;
+if ($sosOnly) $exportParams['sos'] = '1';
 $exportParams['export'] = '1';
 $exportQuery = http_build_query($exportParams);
 
@@ -105,7 +120,24 @@ require __DIR__ . '/../includes/header.php';
     <button type="button" class="btn ghost small" data-print>Print / Save as PDF</button>
   </div>
 </div>
+<div class="queue-tabs noprint" role="navigation" aria-label="Quick queue filters">
+  <a class="queue-tab<?= (!$sosOnly && $status === '' && $cat === 0 && $q === '') ? ' is-active' : '' ?>" href="reports.php">
+    <span>All reports</span>
+    <span class="queue-tab-count"><?= $totalAllCnt ?></span>
+  </a>
+  <a class="queue-tab<?= (!$sosOnly && $status === 'pending') ? ' is-active' : '' ?>" href="reports.php?status=pending">
+    <?php if ($pendingAllCnt > 0): ?><i class="row-dot is-pending" aria-hidden="true"></i><?php endif; ?>
+    <span>Pending review</span>
+    <span class="queue-tab-count"><?= $pendingAllCnt ?></span>
+  </a>
+  <a class="queue-tab is-sos<?= $sosAllCnt > 0 ? ' has-items' : '' ?><?= $sosOnly ? ' is-active' : '' ?>" href="reports.php?sos=1">
+    <?php if ($sosAllCnt > 0): ?><i class="row-dot is-sos" aria-hidden="true"></i><?php endif; ?>
+    <span>Active SOS</span>
+    <span class="queue-tab-count"><?= $sosAllCnt ?></span>
+  </a>
+</div>
 <form class="filters" method="get">
+  <?php if ($sosOnly): ?><input type="hidden" name="sos" value="1"><?php endif; ?>
   <input class="filter-search" name="q" placeholder="Search title, location or resident" value="<?= e($q) ?>">
   <div class="filter-field">
     <select name="status" aria-label="Status">
@@ -122,18 +154,39 @@ require __DIR__ . '/../includes/header.php';
     </select>
   </div>
   <button class="btn" type="submit">Filter</button>
-  <?php if ($q !== '' || $status !== '' || $cat > 0): ?><a class="btn ghost" href="reports.php">Reset</a><?php endif; ?>
+  <?php if ($q !== '' || $status !== '' || $cat > 0 || $sosOnly): ?><a class="btn ghost" href="reports.php">Reset</a><?php endif; ?>
+  <div class="filters-end">
+    <span class="filters-count"><?= count($rows) ?> of <?= $totalAllCnt ?> shown</span>
+    <div class="view-switch" role="group" aria-label="Layout view" data-dir-switch="reports">
+      <button type="button" class="view-switch-btn is-active" data-view-mode="table" aria-pressed="true"><?= icon('list', 14) ?><span>Table</span></button>
+      <button type="button" class="view-switch-btn" data-view-mode="grid" aria-pressed="false"><?= icon('grid', 14) ?><span>Cards</span></button>
+    </div>
+  </div>
 </form>
-<div class="card tablewrap">
+<div class="card tablewrap<?= $rows ? ' has-mobile-cards' : '' ?>" data-dir-view="reports">
 <?php if (!$rows): ?><p class="empty">No reports match these filters.</p><?php else: ?>
-<table>
-  <tr><th>Ref</th><th>Title</th><th>Category</th><th>Resident</th><th>Volunteer</th><th>Priority</th><th>Status</th><th class="noprint act"></th></tr>
-  <?php foreach ($rows as $r): ?>
-  <tr><td><?= refNo($r['id']) ?></td><td><?= e($r['title']) ?><?php if (!empty($r['is_sos'])): ?> <span class="badge sos">SOS</span><?php endif; ?></td><td><?= e($r['category']) ?></td>
-      <td><?= e($r['resident_name']) ?></td><td><?= e($r['volunteer_name'] ?: '-') ?></td>
-      <td><?= prio($r['priority']) ?></td><td><?= badge($r['status']) ?></td>
-      <td class="noprint act"><a href="report_details.php?id=<?= (int) $r['id'] ?>">Open</a></td></tr>
+<table class="dir-table reports-table">
+  <thead><tr><th>Ref</th><th>Title</th><th>Category</th><th>Resident</th><th>Volunteer</th><th>Priority</th><th>Status</th><th class="noprint act"></th></tr></thead>
+  <tbody>
+  <?php foreach ($rows as $r):
+      $isActiveSos = !empty($r['is_sos']) && in_array($r['status'], ['pending', 'assigned', 'in_progress'], true);
+      $isPend = $r['status'] === 'pending';
+      $rowCls = $isActiveSos ? 'row-sos' : ($isPend ? 'row-pending' : '');
+      $dotCls = $isActiveSos ? 'is-sos' : ($isPend ? 'is-pending' : '');
+      $dotLabel = $isActiveSos ? 'Active SOS emergency' : ($isPend ? 'Pending review' : '');
+  ?>
+  <tr class="<?= $rowCls ?>">
+    <td data-label="Reference"><span class="ref-cell"><?php if ($dotCls): ?><i class="row-dot <?= $dotCls ?>" title="<?= e($dotLabel) ?>" aria-label="<?= e($dotLabel) ?>"></i><?php endif; ?><?= refNo($r['id']) ?></span></td>
+    <td data-label="Title"><span class="row-title"><?= e($r['title']) ?></span><?php if (!empty($r['is_sos'])): ?> <span class="badge sos">SOS</span><?php endif; ?></td>
+    <td data-label="Category"><?= e($r['category']) ?></td>
+    <td data-label="Resident"><?= e($r['resident_name']) ?></td>
+    <td data-label="Volunteer"><?= e($r['volunteer_name'] ?: '-') ?></td>
+    <td data-label="Priority"><?= prio($r['priority']) ?></td>
+    <td data-label="Status"><?= badge($r['status']) ?></td>
+    <td class="noprint act" data-label="Action"><a href="report_details.php?id=<?= (int) $r['id'] ?>">Open</a></td>
+  </tr>
   <?php endforeach; ?>
+  </tbody>
 </table>
 <?php endif; ?>
 </div>

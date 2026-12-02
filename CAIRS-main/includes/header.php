@@ -19,10 +19,35 @@ $userProfile = $u ? [
 ] : null;
 
 $unread = 0;
+$navBadgeCount = 0;
+$navSosActive = false;
+$navBadgeTarget = '';
 if ($u) {
     $stmt = pdo()->prepare('SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0');
     $stmt->execute([(int) $u['id']]);
     $unread = (int) $stmt->fetchColumn();
+
+    if ($u['role'] === 'admin') {
+        $navBadgeTarget = 'admin/reports.php';
+        $bRow = pdo()->query(
+            "SELECT COUNT(*) AS cnt, COALESCE(SUM(CASE WHEN is_sos = 1 THEN 1 ELSE 0 END), 0) AS sos_cnt
+             FROM reports
+             WHERE status = 'pending' OR (is_sos = 1 AND status IN ('assigned','in_progress'))"
+        )->fetch();
+        $navBadgeCount = (int) ($bRow['cnt'] ?? 0);
+        $navSosActive = ((int) ($bRow['sos_cnt'] ?? 0)) > 0;
+    } elseif ($u['role'] === 'volunteer') {
+        $navBadgeTarget = 'volunteer/assigned_reports.php';
+        $bStmt = pdo()->prepare(
+            "SELECT COUNT(*) AS cnt, COALESCE(SUM(CASE WHEN is_sos = 1 THEN 1 ELSE 0 END), 0) AS sos_cnt
+             FROM reports
+             WHERE volunteer_id = ? AND status IN ('assigned','in_progress')"
+        );
+        $bStmt->execute([(int) $u['id']]);
+        $bRow = $bStmt->fetch();
+        $navBadgeCount = (int) ($bRow['cnt'] ?? 0);
+        $navSosActive = ((int) ($bRow['sos_cnt'] ?? 0)) > 0;
+    }
 }
 
 $flash = popFlash();
@@ -100,8 +125,9 @@ $pageDesc = "{$site} - Community Assistance and Incident Reporting System for ba
   </p>
   <nav>
     <?php foreach (($menus[$u['role']] ?? []) as [$navPath, $label, $ic, $shortLabel]): ?>
-      <a href="<?= BASE_URL ?>/<?= e($navPath) ?>" class="<?= $current === $navPath ? 'active' : '' ?>" title="<?= e($label) ?>">
-        <?= icon($ic, 19) ?><span class="nav-text"><?= e($label) ?></span><span class="nav-short" aria-hidden="true"><?= e($shortLabel) ?></span>
+      <?php $hasNavBadge = ($navBadgeTarget !== '' && $navPath === $navBadgeTarget); ?>
+      <a href="<?= BASE_URL ?>/<?= e($navPath) ?>" class="<?= $current === $navPath ? 'active' : '' ?>" title="<?= e($label) ?>"<?= $hasNavBadge ? ' data-nav-badge="1"' : '' ?>>
+        <?= icon($ic, 19) ?><span class="nav-text"><?= e($label) ?></span><span class="nav-short" aria-hidden="true"><?= e($shortLabel) ?></span><?php if ($hasNavBadge && $navBadgeCount > 0): ?><span class="count<?= $navSosActive ? ' is-sos' : '' ?>"><?= $navBadgeCount ?></span><?php endif; ?>
       </a>
     <?php endforeach; ?>
   </nav>

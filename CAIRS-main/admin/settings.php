@@ -237,7 +237,7 @@ require __DIR__ . '/../includes/header.php';
             </div>
             <div>
               <label for="barangay_name">Barangay name</label>
-              <input id="barangay_name" name="barangay_name" placeholder="e.g. Barangay Victoria, Tago, Surigao del Sur" value="<?= e($brgyName) ?>">
+              <input id="barangay_name" name="barangay_name" placeholder="e.g. Brgy. Victoria, Tago" autocomplete="one-time-code" data-addr-ac="barangay" value="<?= e($brgyName) ?>">
             </div>
           </div>
           <label for="contact_phone">Barangay hall contact number</label>

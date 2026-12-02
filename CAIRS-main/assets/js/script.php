@@ -259,6 +259,7 @@ header('X-Content-Type-Options: nosniff');
         var newBadge = $('.count', newA);
         if (newBadge && oldBadge) {
           oldBadge.textContent = newBadge.textContent;
+          oldBadge.classList.toggle('is-sos', newBadge.classList.contains('is-sos'));
         } else if (newBadge && !oldBadge) {
           oldA.appendChild(newBadge.cloneNode(true));
         } else if (!newBadge && oldBadge) {
@@ -599,6 +600,8 @@ header('X-Content-Type-Options: nosniff');
   }
 
   function closeModal(modal) {
+    $all('.addr-ac-menu').forEach(function (m) { m.hidden = true; });
+    $all('input[data-addr-ac]', modal).forEach(function (inp) { inp.setAttribute('aria-expanded', 'false'); });
     modal.classList.remove('is-open');
     if (!$('.modal.is-open')) {
       document.documentElement.classList.remove('has-modal');
@@ -1420,6 +1423,13 @@ header('X-Content-Type-Options: nosniff');
         pickMap.setView([lat, lng], 17);
         applyAutoRepPlace(placeLabel);
       });
+      picker._setAutocompletePin = function (lat, lng, placeLabel) {
+        if (isNaN(lat) || isNaN(lng)) return;
+        repRevGeo.cancel();
+        setPin(lat, lng, false);
+        pickMap.setView([lat, lng], 17);
+        if (placeLabel) repLastAuto = placeLabel;
+      };
 
       var locate = document.getElementById('locate');
       var locateNote = picker.parentNode ? picker.parentNode.querySelector('.map-foot .muted') : null;
@@ -1641,6 +1651,15 @@ header('X-Content-Type-Options: nosniff');
         updateDispatchPin(lat, lng, true, !placeLabel);
         if (placeLabel) applyDispatchPlace(placeLabel, lat, lng);
       });
+      dispatchEl._setAutocompletePin = function (lat, lng, placeLabel) {
+        if (isNaN(lat) || isNaN(lng)) return;
+        dRevGeo.cancel();
+        updateDispatchPin(lat, lng, true, false, false);
+        if (placeLabel) {
+          dLastAutoPlace = placeLabel;
+          applyDispatchPlace(placeLabel, lat, lng);
+        }
+      };
 
       var dLocate = document.getElementById('dispatch-locate');
       if (dLocate) {
@@ -1736,6 +1755,13 @@ header('X-Content-Type-Options: nosniff');
       attachMapSearch(settingsEl, sMap, function (lat, lng) {
         applySettingsCoords(lat, lng, true);
       }, 'Search place or lat, lng...');
+      settingsEl._setAutocompleteCenter = function (lat, lng) {
+        applySettingsCoords(lat, lng, true);
+        if (sBarNote) {
+          sBarNote.textContent = 'Synced from Barangay name — drag pin if needed and save map center.';
+          sBarNote.classList.remove('is-approx');
+        }
+      };
 
       var sLocate = document.getElementById('settings-locate');
       var sBarNote = settingsEl.parentNode ? settingsEl.parentNode.querySelector('.settings-map-bar span') : null;
@@ -1775,6 +1801,477 @@ header('X-Content-Type-Options: nosniff');
   }
 
 
+  /* 10f. NON-BLOCKING ADDRESS & PLACE AUTOCOMPLETE ----------------------- */
+  var addrPlacesPromise = null;
+  var addrPlacesData = null;
+
+  function loadLocalPlaces() {
+    if (addrPlacesData) return Promise.resolve(addrPlacesData);
+    if (addrPlacesPromise) return addrPlacesPromise;
+    var base = (document.body && document.body.dataset && document.body.dataset.base) ? document.body.dataset.base : '';
+    var fallback = { barangay: 'Barangay Victoria, Tago, Surigao del Sur', lat: 9.0349, lng: 126.2105, places: [] };
+    if (!window.fetch) {
+      addrPlacesData = fallback;
+      return Promise.resolve(fallback);
+    }
+    addrPlacesPromise = fetch(base + '/api/places.php', { credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.json() : fallback; })
+      .then(function (d) {
+        addrPlacesData = (d && typeof d === 'object') ? {
+          barangay: String(d.barangay || fallback.barangay),
+          lat: typeof d.lat === 'number' && !isNaN(d.lat) ? d.lat : fallback.lat,
+          lng: typeof d.lng === 'number' && !isNaN(d.lng) ? d.lng : fallback.lng,
+          places: Array.isArray(d.places) ? d.places : []
+        } : fallback;
+        return addrPlacesData;
+      })
+      .catch(function () {
+        addrPlacesData = fallback;
+        return fallback;
+      });
+    return addrPlacesPromise;
+  }
+
+  function formatShortBarangay(brgy) {
+    var raw = String(brgy || '').trim();
+    if (!raw) return '';
+    var parts = raw.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+    return parts.slice(0, 2).join(', ').replace(/^Barangay\b/i, 'Brgy.');
+  }
+
+  function formatNominatimSuggestion(row, mode) {
+    var full = String(row.display_name || '');
+    var parts = full.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+    var a = row.address || {};
+    var lat = parseFloat(row.lat);
+    var lng = parseFloat(row.lon);
+    if (isNaN(lat) || isNaN(lng)) return null;
+
+    if (mode === 'barangay') {
+      var brgyPart = a.village || a.suburb || a.quarter || a.neighbourhood || row.name || parts[0] || '';
+      var townPart = a.town || a.city || a.municipality || '';
+      var provPart = a.state || a.province || '';
+      var out = [];
+      [brgyPart, townPart, provPart].forEach(function (seg) {
+        var s = String(seg || '').trim();
+        if (!s) return;
+        var low = s.toLowerCase();
+        if (!out.some(function (x) { return x.toLowerCase() === low; })) out.push(s);
+      });
+      var label = out.length >= 2 ? out.join(', ') : parts.slice(0, 3).join(', ');
+      if (!label) return null;
+      return {
+        value: label,
+        title: brgyPart || label,
+        sub: out.slice(1).join(', ') || parts.slice(1, 4).join(', ') || full,
+        tag: 'PH Place',
+        kind: 'map',
+        lat: lat,
+        lng: lng
+      };
+    }
+
+    var head = String(row.name || a.road || a.pedestrian || a.neighbourhood || a.suburb || a.village || parts[0] || '').trim();
+    if (!head) return null;
+    var tailParts = [];
+    parts.forEach(function (seg) {
+      if (tailParts.length >= 3) return;
+      if (seg.toLowerCase() === head.toLowerCase()) return;
+      if (!tailParts.some(function (x) { return x.toLowerCase() === seg.toLowerCase(); })) tailParts.push(seg);
+    });
+    var tail = tailParts.join(', ');
+    return {
+      value: head + (tail ? ', ' + tail : ''),
+      title: head,
+      sub: tail || full,
+      tag: 'Map',
+      kind: 'map',
+      lat: lat,
+      lng: lng
+    };
+  }
+
+  var addrAcSeq = 0;
+
+  function initAddressAutocomplete(rootScope) {
+    var inputs = $all('input[data-addr-ac]', rootScope || document);
+    if (!inputs.length) return;
+    loadLocalPlaces();
+
+    inputs.forEach(function (input) {
+      if (input._addrAcBound) return;
+      input._addrAcBound = true;
+
+      var mode = input.getAttribute('data-addr-ac') || 'address';
+      var menuId = 'addr-ac-list-' + (++addrAcSeq);
+      input.setAttribute('autocomplete', 'one-time-code');
+      input.setAttribute('role', 'combobox');
+      input.setAttribute('aria-autocomplete', 'list');
+      input.setAttribute('aria-expanded', 'false');
+      input.setAttribute('aria-controls', menuId);
+      input.setAttribute('data-1p-ignore', 'true');
+      input.setAttribute('data-lpignore', 'true');
+
+      var menu = document.createElement('div');
+      menu.id = menuId;
+      menu.className = 'addr-ac-menu';
+      menu.setAttribute('role', 'listbox');
+      menu.hidden = true;
+      menu.addEventListener('mousedown', function (ev) { ev.preventDefault(); });
+
+      var currentItems = [];
+      var activeIdx = -1;
+      var debounceTimer = null;
+      var activeCtrl = null;
+      var lastQuery = '';
+
+      function ensureHost() {
+        var modalHost = input.closest ? input.closest('.modal') : null;
+        var targetHost = modalHost || document.body;
+        if (menu.parentNode !== targetHost) targetHost.appendChild(menu);
+      }
+
+      function positionMenu() {
+        if (menu.hidden) return;
+        var anchor = (input.closest && input.closest('.pm-input-ic')) || input;
+        var rect = anchor.getBoundingClientRect();
+        if (!rect.width || !rect.height) { hideMenu(); return; }
+        var vw = window.innerWidth || document.documentElement.clientWidth || 1024;
+        var vh = window.innerHeight || document.documentElement.clientHeight || 768;
+        var minW = Math.min(340, vw - 24);
+        var width = Math.min(Math.max(rect.width, minW), vw - 24);
+        var left = Math.max(12, Math.min(rect.left, vw - width - 12));
+        var spaceBelow = vh - rect.bottom - 12;
+        var spaceAbove = rect.top - 12;
+
+        menu.classList.toggle('is-compact', width < 320);
+        menu.style.width = width + 'px';
+        menu.style.left = left + 'px';
+        if (spaceBelow < 175 && spaceAbove > spaceBelow) {
+          menu.style.top = 'auto';
+          menu.style.bottom = (vh - rect.top + 5) + 'px';
+          menu.style.maxHeight = Math.min(248, Math.max(120, spaceAbove)) + 'px';
+        } else {
+          menu.style.bottom = 'auto';
+          menu.style.top = (rect.bottom + 5) + 'px';
+          menu.style.maxHeight = Math.min(248, Math.max(120, spaceBelow)) + 'px';
+        }
+      }
+
+      function hideMenu() {
+        menu.hidden = true;
+        activeIdx = -1;
+        input.setAttribute('aria-expanded', 'false');
+      }
+
+      function highlightIndex(next) {
+        var btns = $all('.addr-ac-item', menu);
+        if (!btns.length) { activeIdx = -1; return; }
+        if (next < 0) next = btns.length - 1;
+        if (next >= btns.length) next = 0;
+        activeIdx = next;
+        btns.forEach(function (b, idx) {
+          var on = idx === activeIdx;
+          b.classList.toggle('is-active', on);
+          b.setAttribute('aria-selected', on ? 'true' : 'false');
+          if (on && b.scrollIntoView) b.scrollIntoView({ block: 'nearest' });
+        });
+      }
+
+      function chooseItem(item) {
+        if (!item) return;
+        clearTimeout(debounceTimer);
+        if (activeCtrl) { activeCtrl.abort(); activeCtrl = null; }
+        input._addrAcIgnoreInput = true;
+        input.value = item.value;
+        try {
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          input.dispatchEvent(new Event('change', { bubbles: true }));
+        } catch (_) {}
+        input._addrAcIgnoreInput = false;
+        hideMenu();
+
+        if (mode === 'location' && typeof item.lat === 'number' && typeof item.lng === 'number' && !isNaN(item.lat) && !isNaN(item.lng)) {
+          var repPicker = document.getElementById('map-picker');
+          if (repPicker && typeof repPicker._setAutocompletePin === 'function') {
+            repPicker._setAutocompletePin(item.lat, item.lng, item.value);
+          }
+          var dispMap = document.getElementById('dispatch-map');
+          if (dispMap && typeof dispMap._setAutocompletePin === 'function') {
+            dispMap._setAutocompletePin(item.lat, item.lng, item.value);
+          }
+        } else if (mode === 'barangay' && typeof item.lat === 'number' && typeof item.lng === 'number' && !isNaN(item.lat) && !isNaN(item.lng)) {
+          var sLat = document.getElementById('map_lat');
+          var sLng = document.getElementById('map_lng');
+          var sReadout = document.getElementById('settings-map-readout');
+          var sPicker = document.getElementById('settings-map-picker');
+          if (sPicker && typeof sPicker._setAutocompleteCenter === 'function') {
+            sPicker._setAutocompleteCenter(item.lat, item.lng);
+          } else {
+            if (sPicker) {
+              sPicker.dataset.lat = item.lat.toFixed(6);
+              sPicker.dataset.lng = item.lng.toFixed(6);
+            }
+            if (sLat) sLat.value = item.lat.toFixed(6);
+            if (sLng) sLng.value = item.lng.toFixed(6);
+            if (sReadout) sReadout.textContent = 'Center: ' + item.lat.toFixed(5) + ', ' + item.lng.toFixed(5);
+          }
+          showToast('Barangay map coordinates synced below (' + item.lat.toFixed(4) + ', ' + item.lng.toFixed(4) + ').', 'success');
+        }
+      }
+
+      function renderMenu(items, statusMsg) {
+        currentItems = items || [];
+        activeIdx = -1;
+        menu.textContent = '';
+
+        if (!currentItems.length && !statusMsg) {
+          hideMenu();
+          return;
+        }
+
+        var head = document.createElement('div');
+        head.className = 'addr-ac-head';
+        var hLeft = document.createElement('span');
+        hLeft.textContent = mode === 'barangay' ? 'Barangay suggestions' : 'Suggested places';
+        var hRight = document.createElement('span');
+        hRight.textContent = 'Optional';
+        head.appendChild(hLeft);
+        head.appendChild(hRight);
+        menu.appendChild(head);
+
+        currentItems.forEach(function (item, idx) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'addr-ac-item' + (item.kind === 'local' || item.kind === 'format' ? ' is-local' : '');
+          btn.setAttribute('role', 'option');
+          btn.setAttribute('aria-selected', 'false');
+
+          var ic = document.createElement('span');
+          ic.className = 'addr-ac-ic';
+          ic.appendChild(createSvgIcon(item.kind === 'map' ? 'globe' : 'pin', 14));
+
+          var copy = document.createElement('span');
+          copy.className = 'addr-ac-copy';
+          var tt = document.createElement('span');
+          tt.className = 'addr-ac-title';
+          tt.textContent = item.title;
+          copy.appendChild(tt);
+          if (item.sub) {
+            var sub = document.createElement('span');
+            sub.className = 'addr-ac-sub';
+            sub.textContent = item.sub;
+            copy.appendChild(sub);
+          }
+
+          btn.appendChild(ic);
+          btn.appendChild(copy);
+
+          if (item.tag) {
+            var tag = document.createElement('span');
+            tag.className = 'addr-ac-tag';
+            tag.textContent = item.tag;
+            btn.appendChild(tag);
+          }
+
+          btn.addEventListener('mousedown', function (ev) {
+            ev.preventDefault();
+            chooseItem(currentItems[idx]);
+          });
+          menu.appendChild(btn);
+        });
+
+        if (statusMsg) {
+          var st = document.createElement('div');
+          st.className = 'addr-ac-state';
+          st.textContent = statusMsg;
+          menu.appendChild(st);
+        }
+
+        ensureHost();
+        menu.hidden = false;
+        input.setAttribute('aria-expanded', 'true');
+        positionMenu();
+      }
+
+      function buildLocalMatches(q, meta) {
+        var qClean = String(q || '').trim().replace(/\s+/g, ' ');
+        var tokens = qClean.toLowerCase().split(/\s+/).filter(Boolean);
+        var out = [];
+        var seen = {};
+        var shortBrgy = formatShortBarangay(meta.barangay);
+        var brgyHead = shortBrgy.split(',')[0].replace(/^Brgy\.?\s*/i, '').trim().toLowerCase();
+
+        function pushUnique(item) {
+          var k = String(item.value || '').trim().toLowerCase();
+          if (!k || seen[k]) return;
+          seen[k] = true;
+          out.push(item);
+        }
+
+        (meta.places || []).forEach(function (pl) {
+          if (mode === 'barangay' && pl.kind !== 'barangay') return;
+          var lbl = String(pl.label || '');
+          var low = lbl.toLowerCase();
+          if (tokens.length && !tokens.every(function (t) { return low.indexOf(t) !== -1; })) return;
+          if (out.length >= 4) return;
+          pushUnique({
+            value: lbl,
+            title: lbl,
+            sub: pl.sub || (pl.lat != null ? 'Saved barangay coordinate' : 'Barangay area'),
+            tag: pl.kind === 'barangay' ? 'Barangay' : 'Local',
+            kind: 'local',
+            lat: typeof pl.lat === 'number' ? pl.lat : null,
+            lng: typeof pl.lng === 'number' ? pl.lng : null
+          });
+        });
+
+        if (mode !== 'barangay' && qClean.length >= 3 && shortBrgy && qClean.indexOf(',') === -1) {
+          var qLow = qClean.toLowerCase();
+          if ((!brgyHead || qLow.indexOf(brgyHead) === -1) && qLow.indexOf('brgy') === -1 && qLow.indexOf('barangay') === -1) {
+            var formatted = qClean + ', ' + shortBrgy;
+            pushUnique({
+              value: formatted,
+              title: formatted,
+              sub: 'Complete with configured barangay',
+              tag: 'Format',
+              kind: 'format',
+              lat: null,
+              lng: null
+            });
+          }
+        }
+        return out;
+      }
+
+      function runAutocomplete(q, isFocusOnly) {
+        var trimmed = String(q || '').trim();
+        lastQuery = trimmed;
+        loadLocalPlaces().then(function (meta) {
+          if (trimmed !== lastQuery || document.activeElement !== input) return;
+          var localItems = buildLocalMatches(trimmed, meta);
+          if (isFocusOnly && trimmed.length < 2) {
+            if (localItems.length) renderMenu(localItems, '');
+            else hideMenu();
+            return;
+          }
+          if (trimmed.length < 2) {
+            if (localItems.length) renderMenu(localItems, '');
+            else hideMenu();
+            return;
+          }
+
+          renderMenu(localItems, 'Searching map directory...');
+          if (activeCtrl) activeCtrl.abort();
+          activeCtrl = window.AbortController ? new AbortController() : null;
+
+          var vb = '';
+          if (mode !== 'barangay' && typeof meta.lat === 'number' && typeof meta.lng === 'number') {
+            var d = 0.18;
+            vb = '&viewbox=' + [(meta.lng - d).toFixed(4), (meta.lat + d).toFixed(4), (meta.lng + d).toFixed(4), (meta.lat - d).toFixed(4)].join(',');
+          }
+          var url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=ph&addressdetails=1&limit=5' + vb + '&q=' + encodeURIComponent(trimmed);
+          fetch(url, {
+            headers: { 'Accept': 'application/json' },
+            signal: activeCtrl ? activeCtrl.signal : undefined
+          })
+            .then(function (r) { return r.ok ? r.json() : []; })
+            .then(function (rows) {
+              if (trimmed !== lastQuery || document.activeElement !== input) return;
+              var merged = localItems.slice();
+              var seen = {};
+              merged.forEach(function (it) { seen[it.value.toLowerCase()] = true; });
+              if (Array.isArray(rows)) {
+                rows.forEach(function (row) {
+                  var item = formatNominatimSuggestion(row, mode);
+                  if (!item) return;
+                  var k = item.value.toLowerCase();
+                  if (seen[k]) return;
+                  seen[k] = true;
+                  merged.push(item);
+                });
+              }
+              if (merged.length) renderMenu(merged.slice(0, 7), '');
+              else hideMenu();
+            })
+            .catch(function (err) {
+              if (err && err.name === 'AbortError') return;
+              if (trimmed !== lastQuery || document.activeElement !== input) return;
+              if (localItems.length) renderMenu(localItems, '');
+              else hideMenu();
+            });
+        });
+      }
+
+      input.addEventListener('focus', function () {
+        if (mode === 'barangay' && input.value.trim().length >= 2) return;
+        if (!input.value.trim()) runAutocomplete('', true);
+      });
+
+      input.addEventListener('input', function () {
+        if (input._addrAcIgnoreInput) return;
+        clearTimeout(debounceTimer);
+        var val = input.value.trim();
+        if (!val) {
+          if (activeCtrl) { activeCtrl.abort(); activeCtrl = null; }
+          runAutocomplete('', true);
+          return;
+        }
+        loadLocalPlaces().then(function (meta) {
+          if (document.activeElement !== input) return;
+          var localItems = buildLocalMatches(val, meta);
+          if (localItems.length) renderMenu(localItems, val.length >= 2 ? 'Searching map directory...' : '');
+        });
+        debounceTimer = setTimeout(function () {
+          runAutocomplete(input.value, false);
+        }, 300);
+      });
+
+      input.addEventListener('keydown', function (ev) {
+        if (ev.key === 'ArrowDown') {
+          if (!menu.hidden && currentItems.length) {
+            ev.preventDefault();
+            highlightIndex(activeIdx + 1);
+          }
+        } else if (ev.key === 'ArrowUp') {
+          if (!menu.hidden && currentItems.length) {
+            ev.preventDefault();
+            highlightIndex(activeIdx - 1);
+          }
+        } else if (ev.key === 'Enter') {
+          if (!menu.hidden && activeIdx >= 0 && currentItems[activeIdx]) {
+            ev.preventDefault();
+            chooseItem(currentItems[activeIdx]);
+          } else {
+            hideMenu();
+          }
+        } else if (ev.key === 'Escape') {
+          if (!menu.hidden) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            hideMenu();
+          }
+        } else if (ev.key === 'Tab') {
+          hideMenu();
+        }
+      });
+
+      input.addEventListener('blur', function () {
+        setTimeout(function () {
+          if (document.activeElement !== input) hideMenu();
+        }, 140);
+      });
+
+      window.addEventListener('resize', positionMenu, { passive: true });
+      document.addEventListener('scroll', function (ev) {
+        if (menu.hidden) return;
+        if (ev.target === menu || (menu.contains && menu.contains(ev.target))) return;
+        positionMenu();
+      }, true);
+    });
+  }
+
+
   /* 11. LIVE UPDATES & NOTIFICATION POPOVER ------------------------------ */
   function setCountBadge(host, n) {
     if (!host) return;
@@ -1799,6 +2296,14 @@ header('X-Content-Type-Options: nosniff');
       pill.classList.toggle('has-unread', n > 0);
       pill.hidden = false;
     }
+  }
+
+  function syncNavBadge(n, isSos) {
+    var navLink = $('.sidebar nav a[data-nav-badge]');
+    if (!navLink) return;
+    setCountBadge(navLink, Number(n || 0));
+    var badge = $('.count', navLink);
+    if (badge) badge.classList.toggle('is-sos', !!isSos);
   }
 
   function getCsrfToken() {
@@ -2283,6 +2788,7 @@ header('X-Content-Type-Options: nosniff');
     var url = document.body.getAttribute('data-poll');
     if (!url || !window.fetch) return;
     var lastSos = null;
+    var lastAssign = null;
     var pollTimer = null;
 
     function sosToast(d) {
@@ -2290,6 +2796,14 @@ header('X-Content-Type-Options: nosniff');
       var link = document.createElement('a');
       link.href = d.sos_url;
       link.textContent = 'New SOS alert: ' + d.sos_title;       // textContent = safe from HTML injection
+      body.appendChild(link);
+    }
+
+    function assignToast(d) {
+      var body = createToast(d.assign_is_sos ? 'error' : 'success', 15000);
+      var link = document.createElement('a');
+      link.href = d.assign_url;
+      link.textContent = (d.assign_is_sos ? 'SOS Dispatch: ' : 'New assignment: ') + d.assign_title;
       body.appendChild(link);
     }
 
@@ -2312,9 +2826,16 @@ header('X-Content-Type-Options: nosniff');
           if (!d) return;
           syncUnreadUi(d.unread);
           refreshNotifPopover(d.unread);
+          if (typeof d.nav_count === 'number') {
+            syncNavBadge(d.nav_count, Number(d.sos || 0) > 0);
+          }
           if (typeof d.sos_last === 'number') {
             if (lastSos !== null && d.sos_last > lastSos) sosToast(d);
             lastSos = d.sos_last;
+          }
+          if (typeof d.assign_last === 'number') {
+            if (lastAssign !== null && d.assign_last > lastAssign) assignToast(d);
+            lastAssign = d.assign_last;
           }
         })
         .catch(function () { /* offline or server busy: try again next time */ })
@@ -2768,6 +3289,7 @@ header('X-Content-Type-Options: nosniff');
     portalPageModals();
     initAutoGrowTextareas();
     ensureLeaflet(initMaps);
+    initAddressAutocomplete(document);
     var autoModal = $('.modal[data-modal-autoopen]');
     if (autoModal) openModal(autoModal);
   }
@@ -3112,7 +3634,12 @@ header('X-Content-Type-Options: nosniff');
       if (!curForm || !newForm) return;
       isSyncingFilterControls = true;
       try {
+        $all('input[type="hidden"][name]', curForm).forEach(function (hf) { hf.remove(); });
+        $all('input[type="hidden"][name]', newForm).forEach(function (nhf) {
+          curForm.insertBefore(document.importNode(nhf, true), curForm.firstChild);
+        });
         $all('[name]', curForm).forEach(function (field) {
+          if (field.type === 'hidden') return;
           var name = field.getAttribute('name');
           if (!name) return;
           var match = null;
@@ -3205,6 +3732,10 @@ header('X-Content-Type-Options: nosniff');
           if (newMetaCsrf && oldMetaCsrf) oldMetaCsrf.setAttribute('content', newMetaCsrf.getAttribute('content') || '');
 
           if (opts.syncControls) syncFilterControls(form, newForm);
+
+          var curQueueTabs = $('.queue-tabs', main);
+          var newQueueTabs = $('.queue-tabs', newMain);
+          if (curQueueTabs && newQueueTabs) curQueueTabs.innerHTML = newQueueTabs.innerHTML;
 
           var curCount = $('.filters-count', form);
           var newCount = $('.filters-count', newForm);
@@ -3387,8 +3918,12 @@ header('X-Content-Type-Options: nosniff');
       if (url.origin !== window.location.origin) return;
       if (url.pathname.indexOf('/logout') !== -1 || url.search.indexOf('export=') !== -1) return;
 
-      // Partial filter Reset / Clear filters on the same page
-      if (url.pathname === window.location.pathname && !url.hash && a.closest && a.closest('form.filters, .empty-state')) {
+      // Partial queue-tab / filter Reset / Clear filters on the same page
+      if (url.pathname === window.location.pathname && !url.hash && a.closest && a.closest('.queue-tabs, form.filters, .empty-state')) {
+        if (url.search === window.location.search) {
+          e.preventDefault();
+          return;
+        }
         var curFilterForm = $('form.filters', $('#main'));
         if (curFilterForm) {
           e.preventDefault();

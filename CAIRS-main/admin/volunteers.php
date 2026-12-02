@@ -396,23 +396,23 @@ require __DIR__ . '/../includes/header.php';
       <button type="button" class="notif-head-ic" data-modal-close aria-label="Close"><?= icon('x', 16) ?></button>
     </div>
     <?php foreach ($errors as $er): ?><div class="flash error"><?= e($er) ?></div><?php endforeach; ?>
-    <form class="modal-form" method="post">
+    <form class="modal-form" method="post" autocomplete="off">
       <?= csrfField() ?><input type="hidden" name="action" value="add">
       <div class="modal-body">
         <label for="full_name">Full name</label>
         <input id="full_name" name="full_name" required placeholder="e.g. Marco Dela Cruz" value="<?= e($old['full_name']) ?>" data-autofocus>
-        <label for="email">Email address</label>
-        <input type="email" id="email" name="email" required placeholder="responder@cairs.local" value="<?= e($old['email']) ?>">
         <div class="form-row">
+          <div>
+            <label for="email">Email address</label>
+            <input type="email" id="email" name="email" required placeholder="responder@cairs.local" value="<?= e($old['email']) ?>">
+          </div>
           <div>
             <label for="phone">Mobile number</label>
             <input id="phone" name="phone" placeholder="09XX-XXX-XXXX" value="<?= e($old['phone']) ?>">
           </div>
-          <div>
-            <label for="address">Assigned area / station</label>
-            <input id="address" name="address" placeholder="e.g. Purok Pinya Outpost, Brgy. Victoria" value="<?= e($old['address']) ?>">
-          </div>
         </div>
+        <label for="address">Assigned area / station</label>
+        <input id="address" name="address" placeholder="e.g. Purok Pinya, Brgy. Victoria" autocomplete="one-time-code" data-addr-ac="address" value="<?= e($old['address']) ?>">
         <label for="vol-add-password">Temporary password</label>
         <div class="pw-gen-row">
           <div class="pm-input-ic pm-pw-ic">
@@ -444,7 +444,7 @@ require __DIR__ . '/../includes/header.php';
       </div>
       <button type="button" class="notif-head-ic" data-modal-close aria-label="Close"><?= icon('x', 16) ?></button>
     </div>
-    <form class="modal-form" method="post">
+    <form class="modal-form" method="post" autocomplete="off">
       <?= csrfField() ?><input type="hidden" name="action" value="edit"><input type="hidden" id="vol-edit-id" name="id" value="">
       <div class="modal-body">
         <label for="vol-edit-name">Full name</label>
@@ -460,7 +460,7 @@ require __DIR__ . '/../includes/header.php';
           </div>
         </div>
         <label for="vol-edit-address">Assigned area / station</label>
-        <input id="vol-edit-address" name="address" placeholder="e.g. Purok Pinya Outpost, Brgy. Victoria">
+        <input id="vol-edit-address" name="address" placeholder="e.g. Purok Pinya, Brgy. Victoria" autocomplete="one-time-code" data-addr-ac="address">
         <label for="vol-edit-role">Account role</label>
         <select id="vol-edit-role" name="role">
           <option value="volunteer">Volunteer (Responder)</option>

@@ -234,7 +234,7 @@ require __DIR__ . '/../includes/header.php';
       </select>
 
       <label for="location">Location / Landmark (optional)</label>
-      <input id="location" name="location" maxlength="255" placeholder="e.g. Purok Pinya, Brgy. Victoria" value="<?= e($old['location']) ?>">
+      <input id="location" name="location" maxlength="255" placeholder="e.g. Purok Pinya, Brgy. Victoria" autocomplete="one-time-code" data-addr-ac="location" value="<?= e($old['location']) ?>">
 
       <label for="description">Instructions for volunteer (optional)</label>
       <textarea id="description" name="description" style="min-height:86px" placeholder="Any details, tools needed, or contact info..."><?= e($old['description']) ?></textarea>

@@ -371,7 +371,7 @@ require __DIR__ . '/../includes/header.php';
       </div>
       <button type="button" class="notif-head-ic" data-modal-close aria-label="Close"><?= icon('x', 16) ?></button>
     </div>
-    <form class="modal-form" method="post">
+    <form class="modal-form" method="post" autocomplete="off">
       <?= csrfField() ?><input type="hidden" name="action" value="add">
       <div class="modal-body">
         <label for="res-add-name">Full name</label>
@@ -387,7 +387,7 @@ require __DIR__ . '/../includes/header.php';
           </div>
         </div>
         <label for="res-add-address">Address / Purok</label>
-        <input id="res-add-address" name="address" required placeholder="e.g. Purok Pinya, Brgy. Victoria, Tago">
+        <input id="res-add-address" name="address" required placeholder="e.g. Purok Pinya, Brgy. Victoria" autocomplete="one-time-code" data-addr-ac="address">
         <label for="res-add-password">Temporary password</label>
         <div class="pw-gen-row">
           <div class="pm-input-ic pm-pw-ic">
@@ -419,7 +419,7 @@ require __DIR__ . '/../includes/header.php';
       </div>
       <button type="button" class="notif-head-ic" data-modal-close aria-label="Close"><?= icon('x', 16) ?></button>
     </div>
-    <form class="modal-form" method="post">
+    <form class="modal-form" method="post" autocomplete="off">
       <?= csrfField() ?><input type="hidden" name="action" value="edit"><input type="hidden" id="res-edit-id" name="id" value="">
       <div class="modal-body">
         <label for="res-edit-name">Full name</label>
@@ -435,7 +435,7 @@ require __DIR__ . '/../includes/header.php';
           </div>
         </div>
         <label for="res-edit-address">Address / Purok</label>
-        <input id="res-edit-address" name="address" placeholder="e.g. Purok Pinya, Brgy. Victoria, Tago">
+        <input id="res-edit-address" name="address" placeholder="e.g. Purok Pinya, Brgy. Victoria" autocomplete="one-time-code" data-addr-ac="address">
         <label for="res-edit-role">Account role</label>
         <select id="res-edit-role" name="role">
           <option value="resident">Resident</option>

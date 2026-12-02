@@ -136,7 +136,7 @@ require __DIR__ . '/includes/header.php';
               <div class="auth-label-row"><label for="address">Address / Purok</label></div>
               <div class="pm-input-ic">
                 <?= icon('pin', 16) ?>
-                <input id="address" name="address" placeholder="e.g. Purok Pinya, Brgy. Victoria, Tago" required autocomplete="street-address" value="<?= e($old['address']) ?>">
+                <input id="address" name="address" placeholder="e.g. Purok Pinya, Brgy. Victoria" required autocomplete="one-time-code" data-addr-ac="address" value="<?= e($old['address']) ?>">
               </div>
             </div>
             <div class="form-row">
