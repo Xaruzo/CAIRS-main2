@@ -20,6 +20,13 @@ $stmt = pdo()->prepare($sql);
 $stmt->execute($params);
 $rows = $stmt->fetchAll();
 
+$totalAllCnt = count($rows);
+if ($status !== '') {
+    $cStmt = pdo()->prepare('SELECT COUNT(*) FROM reports WHERE volunteer_id = ?');
+    $cStmt->execute([$uid]);
+    $totalAllCnt = (int) $cStmt->fetchColumn();
+}
+
 $title = 'Assigned reports';
 require __DIR__ . '/../includes/header.php';
 ?>
@@ -39,10 +46,17 @@ require __DIR__ . '/../includes/header.php';
     </select>
   </div>
   <?php if ($status): ?><a class="btn ghost" href="assigned_reports.php">Reset</a><?php endif; ?>
+  <div class="filters-end">
+    <span class="filters-count"><?= count($rows) ?> of <?= $totalAllCnt ?> shown</span>
+    <div class="view-switch" role="group" aria-label="Layout view" data-dir-switch="assigned_reports">
+      <button type="button" class="view-switch-btn is-active" data-view-mode="table" aria-pressed="true"><?= icon('list', 14) ?><span>Table</span></button>
+      <button type="button" class="view-switch-btn" data-view-mode="grid" aria-pressed="false"><?= icon('grid', 14) ?><span>Cards</span></button>
+    </div>
+  </div>
 </form>
-<div class="card tablewrap">
+<div class="card tablewrap<?= $rows ? ' has-mobile-cards' : '' ?>" data-dir-view="assigned_reports">
 <?php if (!$rows): ?><p class="empty">Nothing here.</p><?php else: ?>
-<table class="reports-table">
+<table class="dir-table reports-table">
   <thead><tr><th>Ref</th><th>Title</th><th>Category</th><th>Location</th><th>Priority</th><th>Status</th><th class="act">Action</th></tr></thead>
   <tbody>
   <?php foreach ($rows as $r):
@@ -53,13 +67,13 @@ require __DIR__ . '/../includes/header.php';
       $dotLabel = $isActiveSos ? 'Active SOS dispatch' : ($isNewAssign ? 'New assignment' : '');
   ?>
   <tr class="<?= $rowCls ?>">
-    <td><span class="ref-cell"><?php if ($dotCls): ?><i class="row-dot <?= $dotCls ?>" title="<?= e($dotLabel) ?>" aria-label="<?= e($dotLabel) ?>"></i><?php endif; ?><?= refNo($r['id']) ?></span></td>
+    <td data-label="Reference"><span class="ref-cell"><?php if ($dotCls): ?><i class="row-dot <?= $dotCls ?>" title="<?= e($dotLabel) ?>" aria-label="<?= e($dotLabel) ?>"></i><?php endif; ?><?= refNo($r['id']) ?></span></td>
     <td data-label="Title"><span class="title-cell"><span class="row-title"><?= e($r['title']) ?></span><?php if (!empty($r['is_sos'])): ?><span class="badge sos">SOS</span><?php endif; ?></span></td>
-    <td><?= e($r['category']) ?></td>
-    <td><?= e($r['location']) ?></td>
-    <td><?= prio($r['priority']) ?></td>
-    <td><?= badge($r['status']) ?></td>
-    <td class="act"><a href="report_details.php?id=<?= (int) $r['id'] ?>">Open</a></td>
+    <td data-label="Category"><?= e($r['category']) ?></td>
+    <td data-label="Location"><?= e($r['location']) ?></td>
+    <td data-label="Priority"><?= prio($r['priority']) ?></td>
+    <td data-label="Status"><?= badge($r['status']) ?></td>
+    <td class="act" data-label="Action"><a href="report_details.php?id=<?= (int) $r['id'] ?>">Open</a></td>
   </tr>
   <?php endforeach; ?>
   </tbody>

@@ -2990,6 +2990,7 @@ html[data-theme="dark"] tr.row-sos td{
   }
 }
 .tablewrap.has-mobile-cards.is-card-grid table.reports-table tr.row-pending td,
+.tablewrap.has-mobile-cards.is-card-grid table.reports-table tr.row-assigned td,
 .tablewrap.has-mobile-cards.is-card-grid table.reports-table tr.row-sos td{
   background:transparent;
   box-shadow:none;
@@ -2997,6 +2998,10 @@ html[data-theme="dark"] tr.row-sos td{
 .tablewrap.has-mobile-cards.is-card-grid table.reports-table tbody tr.row-pending{
   border-left:3px solid #d97706;
   background:linear-gradient(180deg,rgba(245,158,11,.06),var(--surface));
+}
+.tablewrap.has-mobile-cards.is-card-grid table.reports-table tbody tr.row-assigned{
+  border-left:3px solid var(--info);
+  background:linear-gradient(180deg,rgba(37,99,235,.06),var(--surface));
 }
 .tablewrap.has-mobile-cards.is-card-grid table.reports-table tbody tr.row-sos{
   border-left:3px solid var(--danger);
@@ -3043,6 +3048,7 @@ html[data-theme="dark"] tr.row-sos td{
     display:none;
   }
   table.reports-table tr.row-pending td,
+  table.reports-table tr.row-assigned td,
   table.reports-table tr.row-sos td{
     background:transparent;
     box-shadow:none;
@@ -3050,6 +3056,10 @@ html[data-theme="dark"] tr.row-sos td{
   table.reports-table tbody tr.row-pending{
     border-left:3px solid #d97706;
     background:linear-gradient(180deg,rgba(245,158,11,.06),var(--surface));
+  }
+  table.reports-table tbody tr.row-assigned{
+    border-left:3px solid var(--info);
+    background:linear-gradient(180deg,rgba(37,99,235,.06),var(--surface));
   }
   table.reports-table tbody tr.row-sos{
     border-left:3px solid var(--danger);
