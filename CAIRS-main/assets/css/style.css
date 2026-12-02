@@ -2120,11 +2120,11 @@ html[data-theme="dark"] .ms-tone-rose{color:#fca5a5}
 .filters-count{flex:0 0 auto;margin-left:auto;white-space:nowrap;font-size:.82rem;font-weight:600;color:var(--text-secondary);font-variant-numeric:tabular-nums}
 .filters > .filters-end{flex:0 0 auto;margin-left:auto;display:inline-flex;align-items:center;gap:10px}
 .filters-end .filters-count{margin-left:0}
-.view-switch{position:relative;isolation:isolate;display:inline-grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;padding:3px;border:1px solid var(--border);border-radius:10px;background:var(--surface-muted);user-select:none;-webkit-user-select:none}
+.view-switch{position:relative;isolation:isolate;display:inline-grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:2px;min-height:44px;height:44px;padding:3px;border:1px solid var(--border);border-radius:10px;background:var(--surface-muted);user-select:none;-webkit-user-select:none}
 .view-switch[hidden]{display:none}
 .view-switch-pill{position:absolute;left:0;top:0;z-index:0;border-radius:7px;background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow-sm);opacity:0;pointer-events:none;transition:transform .26s cubic-bezier(.16,1,.3,1),width .22s cubic-bezier(.16,1,.3,1),height .22s cubic-bezier(.16,1,.3,1),opacity .15s var(--ease);will-change:transform,width,height}
 .view-switch-pill.is-ready{opacity:1}
-.view-switch-btn{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:5px 10px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--text-muted);font:inherit;font-size:.78rem;font-weight:700;line-height:1.2;cursor:pointer;white-space:nowrap;transition:color .16s var(--ease),background .16s var(--ease),border-color .16s var(--ease),box-shadow .16s var(--ease)}
+.view-switch-btn{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:100%;padding:0 12px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--text-muted);font:inherit;font-size:.82rem;font-weight:700;line-height:1.2;cursor:pointer;white-space:nowrap;transition:color .16s var(--ease),background .16s var(--ease),border-color .16s var(--ease),box-shadow .16s var(--ease)}
 .view-switch-btn:hover{color:var(--text-strong)}
 .view-switch-btn:active{transform:scale(.97)}
 .view-switch-btn.is-active{background:var(--surface);border-color:var(--border);color:var(--accent-text);box-shadow:var(--shadow-sm)}
