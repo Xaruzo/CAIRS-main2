@@ -161,7 +161,7 @@ require __DIR__ . '/../includes/header.php';
 </div>
 
 <form class="filters" method="get">
-  <input class="filter-search" name="q" placeholder="Search headline, message, or author..." value="<?= e($q) ?>">
+  <input class="filter-search" name="q" placeholder="Search title, message, or author" value="<?= e($q) ?>">
   <div class="filter-field">
     <select name="level">
       <option value="all" <?= $levelFilter === 'all' ? 'selected' : '' ?>>All severities</option>
@@ -254,7 +254,7 @@ require __DIR__ . '/../includes/header.php';
         <label for="ann-composer-title">Headline</label>
         <span class="char-count" id="ann-title-count">0 / 150</span>
       </div>
-      <input id="ann-composer-title" name="title" maxlength="150" required placeholder="e.g. Scheduled Water Interruption — Zone 3" value="<?= e($old['title']) ?>">
+      <input id="ann-composer-title" name="title" maxlength="150" required placeholder="e.g. Scheduled Water Interruption" value="<?= e($old['title']) ?>">
       <label for="ann-composer-level">Severity level</label>
       <select id="ann-composer-level" name="level">
         <?php foreach ($levels as $l): ?><option value="<?= e($l) ?>" <?= $old['level'] === $l ? 'selected' : '' ?>><?= e(ucfirst($l)) ?></option><?php endforeach; ?>

@@ -206,7 +206,7 @@ $pageDesc = "{$site} - Community Assistance and Incident Reporting System for ba
     <?php if ($u['role'] === 'admin'): ?>
     <form class="search" action="<?= BASE_URL ?>/admin/reports.php" method="get" role="search">
       <?= icon('search', 17) ?><label class="sr-only" for="top-search">Search reports</label>
-      <input id="top-search" type="search" name="q" placeholder="Search reports or CAIRS-ID..." autocomplete="off" value="<?= e($current === 'admin/reports.php' ? (string) ($_GET['q'] ?? '') : '') ?>">
+      <input id="top-search" type="search" name="q" placeholder="Search reports or ID..." autocomplete="off" value="<?= e($current === 'admin/reports.php' ? (string) ($_GET['q'] ?? '') : '') ?>">
     </form>
     <?php endif; ?>
     <div class="top-actions">

@@ -244,7 +244,7 @@ require __DIR__ . '/../includes/header.php';
 </div>
 
 <form class="filters" method="get">
-  <input class="filter-search" name="q" placeholder="Search name, email, phone, or area..." value="<?= e($q) ?>">
+  <input class="filter-search" name="q" placeholder="Search name, email, or area" value="<?= e($q) ?>">
   <div class="filter-field">
     <select name="status">
       <option value="all" <?= $statusFilter === 'all' ? 'selected' : '' ?>>All active &amp; inactive</option>

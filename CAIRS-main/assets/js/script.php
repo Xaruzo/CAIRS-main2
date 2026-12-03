@@ -1103,7 +1103,7 @@ header('X-Content-Type-Options: nosniff');
       input.type = 'search';
       input.className = 'map-search-input';
       input.autocomplete = 'off';
-      input.placeholder = placeholder || 'Search place or lat, lng...';
+      input.placeholder = placeholder || 'Search place or lat/lng';
       input.setAttribute('aria-label', 'Search map location or coordinates');
 
       var clearBtn = document.createElement('button');
@@ -1511,7 +1511,7 @@ header('X-Content-Type-Options: nosniff');
       }
       attachMapSearch(all, allMap, function (lat, lng) {
         allMap.setView([lat, lng], 17);
-      }, 'Jump to place or lat, lng...');
+      }, 'Search place or lat/lng');
     }
 
     // 10d. Admin Pin & Dispatch: click/drag/search to pin destination + filter existing reports
@@ -1754,7 +1754,7 @@ header('X-Content-Type-Options: nosniff');
 
       attachMapSearch(settingsEl, sMap, function (lat, lng) {
         applySettingsCoords(lat, lng, true);
-      }, 'Search place or lat, lng...');
+      }, 'Search place or lat/lng');
       settingsEl._setAutocompleteCenter = function (lat, lng) {
         applySettingsCoords(lat, lng, true);
         if (sBarNote) {

@@ -139,7 +139,7 @@ require __DIR__ . '/../includes/header.php';
 </div>
 <form class="filters" method="get">
   <?php if ($sosOnly): ?><input type="hidden" name="sos" value="1"><?php endif; ?>
-  <input class="filter-search" name="q" placeholder="Search ref, title, location or resident" value="<?= e($q) ?>">
+  <input class="filter-search" name="q" placeholder="Search ref, title, or resident" value="<?= e($q) ?>">
   <div class="filter-field">
     <select name="status" aria-label="Status">
       <option value="">All statuses</option>
