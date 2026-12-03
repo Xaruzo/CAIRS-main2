@@ -38,23 +38,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirectTo('admin/settings.php');
     }
 
-    if ($action === 'sms') {
-        setSetting('sms_enabled', !empty($_POST['sms_enabled']) ? '1' : '0');
-        setSetting('sms_sender', mb_substr(trim((string) ($_POST['sms_sender'] ?? '')), 0, 11));
-        $apiKey = trim((string) ($_POST['sms_api_key'] ?? ''));
-        if ($apiKey !== '') {
-            setSetting('sms_api_key', $apiKey);
-        }
-        setFlash('SMS gateway settings saved.');
-        redirectTo('admin/settings.php');
-    }
-
-    if ($action === 'sms_test') {
-        [$ok, $msg] = sendSms((string) ($user['phone'] ?? ''), 'Test message from ' . setting('site_name', 'CAIRS') . '.');
-        setFlash($ok ? 'Test SMS sent to your admin phone number.' : 'Test failed: ' . $msg, $ok ? 'success' : 'error');
-        redirectTo('admin/settings.php');
-    }
-
     if ($action === 'hotlines') {
         foreach (['emergency_hotline', 'hotline_fire', 'hotline_police', 'hotline_medical'] as $k) {
             setSetting($k, mb_substr(trim((string) ($_POST[$k] ?? '')), 0, 50));
@@ -120,9 +103,6 @@ $brgyName = setting('barangay_name', 'Barangay Victoria, Tago, Surigao del Sur')
 $contactPhone = setting('contact_phone');
 $mapLat = setting('map_lat', '9.0349');
 $mapLng = setting('map_lng', '126.2105');
-$smsEnabled = setting('sms_enabled', '0') === '1';
-$hasSmsKey = setting('sms_api_key') !== '';
-$smsSender = setting('sms_sender');
 $hotlineVals = [
     setting('emergency_hotline', '911'),
     setting('hotline_fire'),
@@ -139,7 +119,7 @@ require __DIR__ . '/../includes/header.php';
   <div class="settings-hero-copy">
     <div class="settings-kicker"><?= icon('sliders', 15) ?><span>System &amp; Barangay Configuration</span></div>
     <h1>Settings</h1>
-    <p class="settings-hero-sub">Configure barangay identity, dispatch map coordinates, emergency hotlines, SMS alerts, and admin security.</p>
+    <p class="settings-hero-sub">Configure barangay identity, dispatch map coordinates, emergency hotlines, and admin security.</p>
   </div>
   <nav class="settings-nav" aria-label="Settings sections">
     <button type="button" class="settings-nav-btn is-active" data-settings-tab="all" aria-current="true"><?= icon('grid', 15) ?><span>All sections</span></button>
@@ -147,18 +127,16 @@ require __DIR__ . '/../includes/header.php';
     <button type="button" class="settings-nav-btn" data-settings-tab="site" aria-current="false"><?= icon('globe', 15) ?><span>System Identity</span></button>
     <button type="button" class="settings-nav-btn" data-settings-tab="map" aria-current="false"><?= icon('pin', 15) ?><span>Map Coordinates</span></button>
     <button type="button" class="settings-nav-btn" data-settings-tab="hotlines" aria-current="false"><?= icon('phone', 15) ?><span>Emergency Hotlines</span></button>
-    <button type="button" class="settings-nav-btn" data-settings-tab="sms" aria-current="false"><?= icon('message', 15) ?><span>SMS Alerts</span></button>
     <button type="button" class="settings-nav-btn" data-settings-tab="security" aria-current="false"><?= icon('lock', 15) ?><span>Admin Security</span></button>
   </nav>
 </header>
 
 <?php foreach ($errors as $er): ?><div class="flash error"><?= e($er) ?></div><?php endforeach; ?>
 
-<div class="grid grid-4">
+<div class="grid grid-3">
   <?= statCard('globe', 'System identity', $siteName, $brgyName ?: 'Barangay not set', 'primary') ?>
   <?= statCard('pin', 'Map center', number_format((float) $mapLat, 4) . ', ' . number_format((float) $mapLng, 4), 'Default dispatch pin focus', 'info') ?>
   <?= statCard('phone', 'Emergency hotlines', $activeHotlines . ' / 4', 'Visible on resident SOS & dashboard', $activeHotlines > 0 ? 'success' : 'warning') ?>
-  <?= statCard('message', 'SMS gateway', $smsEnabled ? 'Enabled' : 'Disabled', $hasSmsKey ? 'Semaphore API key configured' : 'API key not configured', $smsEnabled && $hasSmsKey ? 'success' : ($smsEnabled ? 'warning' : 'muted')) ?>
 </div>
 
 <?= mapAssets() ?>
@@ -334,56 +312,6 @@ require __DIR__ . '/../includes/header.php';
           <button class="btn" type="submit">Save hotlines</button>
         </div>
       </form>
-    </section>
-
-    <section class="card setting-card" data-settings-panel="sms">
-      <div class="setting-head">
-        <div class="setting-head-title">
-          <span class="setting-head-ic"><?= icon('message', 19) ?></span>
-          <div>
-            <h2>SMS Alerts (Semaphore)</h2>
-            <p>Send automated text updates to residents and responders when incident status changes.</p>
-          </div>
-        </div>
-        <span class="setting-tag<?= $hasSmsKey ? ' is-on' : ' is-warn' ?>"><?= $hasSmsKey ? 'API Key Configured' : 'No API Key Saved' ?></span>
-      </div>
-      <div class="setting-body">
-        <form method="post">
-          <?= csrfField() ?><input type="hidden" name="action" value="sms">
-          <label class="check-field">
-            <input type="checkbox" name="sms_enabled" value="1" <?= $smsEnabled ? 'checked' : '' ?>>
-            <span>Enable outgoing SMS notifications</span>
-          </label>
-          <div class="form-row">
-            <div>
-              <label for="sms_api_key">Semaphore API key</label>
-              <div class="pm-input-ic pm-pw-ic">
-                <?= icon('key', 16) ?>
-                <input id="sms_api_key" name="sms_api_key" type="password" autocomplete="off" placeholder="<?= $hasSmsKey ? 'Saved (leave blank to keep)' : 'Paste Semaphore API key' ?>">
-                <button type="button" class="pm-eye-btn" data-pm-eye="sms_api_key" aria-label="Show API key"><?= icon('eye', 16) ?></button>
-              </div>
-            </div>
-            <div>
-              <div class="label-row">
-                <label for="sms_sender">Sender name (optional)</label>
-                <span class="char-count" id="sms-sender-count">0 / 11 chars</span>
-              </div>
-              <input id="sms_sender" name="sms_sender" maxlength="11" placeholder="e.g. CAIRS" value="<?= e($smsSender) ?>">
-            </div>
-          </div>
-          <p style="margin-top:16px"><button class="btn" type="submit">Save SMS settings</button></p>
-        </form>
-
-        <div class="sms-test-row">
-          <div class="sms-test-copy">
-            <strong>Verify delivery on your admin phone</strong>
-            <span>Target number: <?= e(!empty($user['phone']) ? $user['phone'] : 'Not set — add a mobile number in Edit Profile first') ?></span>
-          </div>
-          <form method="post" style="margin:0"><?= csrfField() ?><input type="hidden" name="action" value="sms_test">
-            <button class="btn ghost small" type="submit">Send test SMS</button>
-          </form>
-        </div>
-      </div>
     </section>
 
     <section class="card setting-card" data-settings-panel="security">

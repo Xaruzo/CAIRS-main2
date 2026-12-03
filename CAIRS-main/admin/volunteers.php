@@ -339,7 +339,7 @@ require __DIR__ . '/../includes/header.php';
         </button>
         <div class="row-menu-list" role="menu" hidden>
           <?php if ($isArchived): ?>
-            <form method="post" data-confirm="Restore this volunteer account? They will be reactivated and able to receive dispatches.">
+            <form method="post" data-confirm-title="Restore <?= e($volUser['full_name']) ?>?" data-confirm-cta="Restore" data-confirm-tone="primary" data-confirm="They will be reactivated and able to receive dispatches.">
               <?= csrfField() ?>
               <input type="hidden" name="action" value="restore">
               <input type="hidden" name="id" value="<?= (int) $volUser['id'] ?>">
@@ -360,13 +360,13 @@ require __DIR__ . '/../includes/header.php';
             <?php if ($volUser['status'] === 'active'): ?>
               <a class="row-menu-item" href="dispatch.php" role="menuitem"><?= icon('radar', 15) ?><span>Pin &amp; Dispatch</span></a>
             <?php endif; ?>
-            <form method="post" data-confirm="<?= $volUser['status'] === 'active' ? 'Deactivate this volunteer? They will no longer receive assignments.' : 'Reactivate this volunteer account?' ?>">
+            <form method="post" data-confirm-title="<?= $volUser['status'] === 'active' ? ('Deactivate ' . e($volUser['full_name']) . '?') : ('Reactivate ' . e($volUser['full_name']) . '?') ?>" data-confirm-cta="<?= $volUser['status'] === 'active' ? 'Deactivate' : 'Reactivate' ?>" data-confirm-tone="<?= $volUser['status'] === 'active' ? 'warning' : 'primary' ?>" data-confirm="<?= $volUser['status'] === 'active' ? 'They will no longer receive new assignments until reactivated.' : 'They will be available again to receive dispatches.' ?>">
               <?= csrfField() ?>
               <input type="hidden" name="action" value="toggle"><input type="hidden" name="id" value="<?= (int) $volUser['id'] ?>">
               <button class="row-menu-item" type="submit" role="menuitem"><?= icon('power', 15) ?><span><?= $volUser['status'] === 'active' ? 'Deactivate' : 'Activate' ?></span></button>
             </form>
             <div class="row-menu-sep" role="separator"></div>
-            <form method="post" data-confirm="Soft delete this volunteer account? Past dispatch records are preserved and they can be restored from the Archived filter.">
+            <form method="post" data-confirm-title="Delete <?= e($volUser['full_name']) ?>?" data-confirm-cta="Delete" data-confirm-tone="danger" data-confirm="Past dispatch records are preserved and they can be restored anytime from the Archived filter.">
               <?= csrfField() ?>
               <input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= (int) $volUser['id'] ?>">
               <button class="row-menu-item is-danger" type="submit" role="menuitem" aria-label="Delete volunteer"><?= icon('trash', 15) ?><span>Delete</span></button>

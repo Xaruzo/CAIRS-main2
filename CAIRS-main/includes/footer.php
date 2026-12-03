@@ -227,7 +227,7 @@
                 </div>
                 <div class="pm-context-card">
                   <div class="pm-context-head"><?= icon('phone', 15) ?><strong>Responder Reachability</strong></div>
-                  <p class="muted">An up-to-date mobile number enables direct SMS and call coordination from barangay officials and volunteers.</p>
+                  <p class="muted">An up-to-date mobile number enables direct phone and call coordination from barangay officials and volunteers.</p>
                 </div>
               </div>
             </section>

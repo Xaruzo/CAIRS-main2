@@ -184,7 +184,7 @@ require __DIR__ . '/../includes/header.php';
               <?php if ($tot > 0): ?>
                 <span class="cat-inuse-tag" title="Categories with existing reports cannot be deleted"><?= icon('lock', 12) ?> In use</span>
               <?php else: ?>
-                <form method="post" data-confirm="Delete the category &quot;<?= e($c['name']) ?>&quot;?">
+                <form method="post" data-confirm-title="Delete &quot;<?= e($c['name']) ?>&quot;?" data-confirm-cta="Delete" data-confirm-tone="danger" data-confirm="This unused incident category will be permanently removed.">
                   <?= csrfField() ?>
                   <input type="hidden" name="action" value="delete">
                   <input type="hidden" name="id" value="<?= (int) $c['id'] ?>">

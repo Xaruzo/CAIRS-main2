@@ -233,7 +233,7 @@ require __DIR__ . '/../includes/header.php';
               <input type="hidden" name="action" value="toggle"><input type="hidden" name="id" value="<?= (int) $a['id'] ?>">
               <button class="btn ghost small" type="submit"><?= $isActive ? 'Hide' : 'Show again' ?></button>
             </form>
-            <form method="post" data-confirm="Delete this announcement permanently?"><?= csrfField() ?>
+            <form method="post" data-confirm-title="Delete announcement?" data-confirm-cta="Delete" data-confirm-tone="danger" data-confirm="This notice will be permanently removed from dashboards and the public portal."><?= csrfField() ?>
               <input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= (int) $a['id'] ?>">
               <button class="btn danger small" type="submit">Delete</button>
             </form>

@@ -167,9 +167,6 @@ function requireRole(string $role): array
 
 function setting(string $key, string $fallback = ''): string
 {
-    if ($key === 'sms_api_key' && getenv('SEMAPHORE_API_KEY')) {
-        return (string) getenv('SEMAPHORE_API_KEY');
-    }
     static $cache = null;
     if ($cache === null) {
         $cache = [];
@@ -657,47 +654,10 @@ function logUpdate(int $reportId, int $userId, string $status, ?string $remark):
     $stmt->execute([$reportId, $userId, $status, $remark ?: null]);
 }
 
-function sendSms(string $phone, string $message): array
-{
-    $key = setting('sms_api_key', '');
-    if ($key === '') return [false, 'No API key saved in Settings.'];
-    $number = preg_replace('/[^0-9+]/', '', $phone);
-    if (strlen($number) < 10) return [false, 'Invalid phone number.'];
-
-    $params = ['apikey' => $key, 'number' => $number, 'message' => $message];
-    $sender = setting('sms_sender', '');
-    if ($sender !== '') $params['sendername'] = $sender;
-
-    $ch = curl_init('https://api.semaphore.co/api/v4/messages');
-    curl_setopt_array($ch, [
-        CURLOPT_POST => true,
-        CURLOPT_POSTFIELDS => http_build_query($params),
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT => 6,
-    ]);
-    $resp = curl_exec($ch);
-    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    $err = curl_error($ch);
-    curl_close($ch);
-
-    if ($resp !== false && $code >= 200 && $code < 300) return [true, 'Sent.'];
-    if ($err) return [false, 'Could not reach the SMS service: ' . $err];
-    return [false, "SMS service replied {$code}: " . substr((string) $resp, 0, 150)];
-}
-
 function notify(int $userId, ?int $reportId, string $message): void
 {
     $stmt = pdo()->prepare('INSERT INTO notifications (user_id, report_id, message, is_read) VALUES (?, ?, ?, 0)');
     $stmt->execute([$userId, $reportId, $message]);
-
-    if (setting('sms_enabled', '0') === '1') {
-        $uStmt = pdo()->prepare('SELECT role, phone FROM users WHERE id = ? AND deleted_at IS NULL LIMIT 1');
-        $uStmt->execute([$userId]);
-        $u = $uStmt->fetch();
-        if ($u && in_array($u['role'], ['resident', 'volunteer'], true) && !empty($u['phone'])) {
-            sendSms((string) $u['phone'], '[' . setting('site_name', 'CAIRS') . '] ' . $message);
-        }
-    }
 }
 
 function loginLocked(string $email, string $ip): bool

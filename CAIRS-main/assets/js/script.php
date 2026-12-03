@@ -659,34 +659,103 @@ header('X-Content-Type-Options: nosniff');
     }, { passive: false });
   }
 
-  // <form data-confirm="Are you sure?"> asks first, using a styled dialog
+  // <form data-confirm="Are you sure?"> asks first, using a styled AlertDialog
   function initConfirmForms() {
     if (initConfirmForms._bound) return;
     initConfirmForms._bound = true;
+
+    function confirmSvg(kind) {
+      if (kind === 'archive') {
+        return '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg>';
+      }
+      if (kind === 'danger') {
+        return '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>';
+      }
+      if (kind === 'warning') {
+        return '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+      }
+      return '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>';
+    }
+
+    function resolveConfirmMeta(form) {
+      var msg = form.getAttribute('data-confirm') || '';
+      var title = form.getAttribute('data-confirm-title') || '';
+      var cta = form.getAttribute('data-confirm-cta') || '';
+      var tone = form.getAttribute('data-confirm-tone') || '';
+      var iconKind = form.getAttribute('data-confirm-icon') || '';
+      var low = (title + ' ' + msg).toLowerCase();
+
+      if (!tone) {
+        if (/(delete|archive|remove|permanently)/.test(low)) tone = 'danger';
+        else if (/(deactivate|suspend|disable)/.test(low)) tone = 'warning';
+        else tone = 'primary';
+      }
+      if (!iconKind) {
+        iconKind = tone;
+      }
+      if (!title) {
+        if (/(archive|soft delete|delete|remove)/.test(low)) title = 'Confirm deletion';
+        else if (/deactivate|suspend/.test(low)) title = 'Deactivate account?';
+        else if (/restore/.test(low)) title = 'Restore account?';
+        else if (/reactivate|activate/.test(low)) title = 'Reactivate account?';
+        else title = 'Confirm action';
+      }
+      if (!cta) {
+        if (/(archive|soft delete|delete|remove)/.test(low)) cta = 'Delete';
+        else if (/deactivate|suspend/.test(low)) cta = 'Deactivate';
+        else if (/restore/.test(low)) cta = 'Restore';
+        else if (/reactivate|activate/.test(low)) cta = 'Reactivate';
+        else cta = 'Continue';
+      }
+      return { msg: msg, title: title, cta: cta, tone: tone, iconKind: iconKind };
+    }
 
     var modal = document.createElement('div');
     modal.className = 'modal spa-confirm-modal';
     modal.innerHTML =
       '<div class="modal-backdrop" data-modal-close></div>' +
-      '<div class="modal-dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-text">' +
-      '<h3 id="confirm-title">Please confirm</h3>' +
-      '<p id="confirm-text" class="muted"></p>' +
-      '<div class="modal-actions">' +
-      '<button type="button" class="btn ghost" data-modal-close>Cancel</button>' +
-      '<button type="button" class="btn" id="confirm-yes" data-autofocus>Yes, continue</button>' +
+      '<div class="modal-dialog confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-text">' +
+      '<div class="confirm-body">' +
+      '<span class="confirm-ic is-primary" id="confirm-ic">' + confirmSvg('primary') + '</span>' +
+      '<div class="confirm-copy">' +
+      '<h3 id="confirm-title">Confirm action</h3>' +
+      '<p id="confirm-text"></p>' +
+      '</div></div>' +
+      '<div class="confirm-foot">' +
+      '<button type="button" class="btn ghost" id="confirm-cancel" data-modal-close>Cancel</button>' +
+      '<button type="button" class="btn" id="confirm-yes" data-autofocus>Continue</button>' +
       '</div></div>';
     document.body.appendChild(modal);
 
     var pendingForm = null;
+    var icEl = $('#confirm-ic', modal);
+    var titleEl = $('#confirm-title', modal);
+    var textEl = $('#confirm-text', modal);
+    var cancelBtn = $('#confirm-cancel', modal);
+    var yesBtn = $('#confirm-yes', modal);
+
     document.addEventListener('submit', function (e) {
       var form = e.target;
       if (!form || !form.matches || !form.matches('form[data-confirm]')) return;
       e.preventDefault();
       pendingForm = form;
-      $('#confirm-text', modal).textContent = form.getAttribute('data-confirm');
+      var meta = resolveConfirmMeta(form);
+      titleEl.textContent = meta.title;
+      textEl.textContent = meta.msg;
+      yesBtn.textContent = meta.cta;
+      icEl.className = 'confirm-ic is-' + meta.tone;
+      icEl.innerHTML = confirmSvg(meta.iconKind);
+      yesBtn.className = meta.tone === 'danger' ? 'btn danger' : meta.tone === 'warning' ? 'btn warning' : 'btn';
+      if (meta.tone === 'danger') {
+        cancelBtn.setAttribute('data-autofocus', '');
+        yesBtn.removeAttribute('data-autofocus');
+      } else {
+        yesBtn.setAttribute('data-autofocus', '');
+        cancelBtn.removeAttribute('data-autofocus');
+      }
       openModal(modal);
     });
-    $('#confirm-yes', modal).addEventListener('click', function () {
+    yesBtn.addEventListener('click', function () {
       var form = pendingForm;
       closeModal(modal);
       if (form) form.submit();                       // form.submit() skips the submit event, so no loop
@@ -1433,6 +1502,7 @@ header('X-Content-Type-Options: nosniff');
 
       var locate = document.getElementById('locate');
       var locateNote = picker.parentNode ? picker.parentNode.querySelector('.map-foot .muted') : null;
+      if (locateNote && !locateNote.title) locateNote.title = locateNote.textContent.trim();
       if (locate) locate.addEventListener('click', function () {
         requestCurrentLocation(locate, function (lat, lng, meta) {
           var approximate = !!(meta && meta.approximate);
@@ -1441,10 +1511,12 @@ header('X-Content-Type-Options: nosniff');
             applyAutoRepPlace('Approximate area: ' + (meta.label || 'network location'));
             if (locateNote) {
               locateNote.textContent = 'Approximate area pinned \u2014 drag pin or search to set exact spot.';
+              locateNote.title = locateNote.textContent;
               locateNote.classList.add('is-approx');
             }
           } else if (locateNote) {
             locateNote.textContent = 'Pinned to your current location. Drag pin if needed.';
+            locateNote.title = locateNote.textContent;
             locateNote.classList.remove('is-approx');
           }
           pickMap.setView([lat, lng], approximate ? 13 : 17);
@@ -1573,6 +1645,9 @@ header('X-Content-Type-Options: nosniff');
         iconSize: [30, 30], iconAnchor: [15, 30], popupAnchor: [0, -30]
       });
 
+      if (dCoords && !dCoords.title) dCoords.title = dCoords.textContent.trim();
+      if (dStatusSub && !dStatusSub.title) dStatusSub.title = dStatusSub.textContent.trim();
+
       function applyDispatchPlace(label, lat, lng) {
         if (!label) return;
         if (dLocIn) {
@@ -1583,10 +1658,14 @@ header('X-Content-Type-Options: nosniff');
           }
         }
         if (dCoords && dLatIn && dLatIn.value) {
-          dCoords.textContent = 'Pinned: ' + lat.toFixed(5) + ', ' + lng.toFixed(5) + ' \u00b7 ' + label;
+          var coordLabel = 'Pinned: ' + lat.toFixed(5) + ', ' + lng.toFixed(5);
+          dCoords.textContent = coordLabel;
+          dCoords.title = coordLabel + ' \u00b7 ' + label;
         }
         if (dStatusSub && dLatIn && dLatIn.value) {
-          dStatusSub.textContent = label + ' (' + lat.toFixed(5) + ', ' + lng.toFixed(5) + ')';
+          var shortCoords = lat.toFixed(5) + ', ' + lng.toFixed(5);
+          dStatusSub.textContent = shortCoords;
+          dStatusSub.title = shortCoords + ' \u00b7 ' + label;
         }
       }
 
@@ -1595,6 +1674,7 @@ header('X-Content-Type-Options: nosniff');
         var coordStr = pinned ? lat.toFixed(5) + ', ' + lng.toFixed(5) : '';
         if (dCoords) {
           dCoords.textContent = pinned ? ('Pinned: ' + coordStr) : 'No pin placed yet \u2014 click the map';
+          dCoords.title = pinned ? dCoords.textContent : '';
           dCoords.classList.toggle('is-pinned', pinned);
         }
         if (dClear) dClear.hidden = !pinned;
@@ -1613,6 +1693,7 @@ header('X-Content-Type-Options: nosniff');
           dStatusSub.textContent = pinned
             ? (approximate ? coordStr + ' \u00b7 city-level only, drag pin to refine' : coordStr)
             : 'Click or search on the map to drop a pin';
+          dStatusSub.title = pinned ? dStatusSub.textContent : '';
         }
         if (dJumpBtn) dJumpBtn.textContent = pinned ? 'Adjust pin' : 'Select on map';
       }
@@ -1670,7 +1751,10 @@ header('X-Content-Type-Options: nosniff');
             if (approximate) {
               var areaLabel = 'Approximate area: ' + (meta.label || 'network location');
               applyDispatchPlace(areaLabel, lat, lng);
-              if (dStatusSub) dStatusSub.textContent = areaLabel + ' \u00b7 drag pin to refine (' + lat.toFixed(5) + ', ' + lng.toFixed(5) + ')';
+              if (dStatusSub) {
+                dStatusSub.textContent = lat.toFixed(5) + ', ' + lng.toFixed(5) + ' \u00b7 ' + areaLabel + ' (drag pin to refine)';
+                dStatusSub.title = dStatusSub.textContent;
+              }
             }
             dMap.setView([lat, lng], approximate ? 13 : Math.max(dMap.getZoom(), 17));
           });
@@ -5139,7 +5223,7 @@ header('X-Content-Type-Options: nosniff');
       bindCatEditButtons(scope);
     };
 
-    // 14f. Settings workspace tabs, live hotline preview, SMS counter, password strength
+    // 14f. Settings workspace tabs, live hotline preview, password strength
     var settingsNav = $('.settings-nav', mainEl);
     var settingsNavBtns = $all('.settings-nav-btn[data-settings-tab]', mainEl);
     var settingsPanels = $all('[data-settings-panel]', mainEl);
@@ -5225,18 +5309,6 @@ header('X-Content-Type-Options: nosniff');
         if (inp) inp.addEventListener('input', syncHotlinePreview);
       });
       syncHotlinePreview();
-    }
-
-    var smsSender = document.getElementById('sms_sender');
-    var smsCounter = document.getElementById('sms-sender-count');
-    if (smsSender && smsCounter) {
-      function syncSmsCount() {
-        var len = smsSender.value.length;
-        smsCounter.textContent = len + ' / 11 chars';
-        smsCounter.classList.toggle('is-limit', len >= 11);
-      }
-      smsSender.addEventListener('input', syncSmsCount);
-      syncSmsCount();
     }
 
     var repDesc = document.getElementById('description');

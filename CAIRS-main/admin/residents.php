@@ -316,7 +316,7 @@ require __DIR__ . '/../includes/header.php';
           </button>
           <div class="row-menu-list" role="menu" hidden>
             <?php if ($isArchived): ?>
-              <form method="post" data-confirm="Restore this resident account? They will be reactivated and able to sign in again.">
+              <form method="post" data-confirm-title="Restore <?= e($resUser['full_name']) ?>?" data-confirm-cta="Restore" data-confirm-tone="primary" data-confirm="They will be reactivated and able to sign in again.">
                 <?= csrfField() ?>
                 <input type="hidden" name="action" value="restore">
                 <input type="hidden" name="id" value="<?= (int) $resUser['id'] ?>">
@@ -334,14 +334,14 @@ require __DIR__ . '/../includes/header.php';
                       data-role="<?= e($resUser['role']) ?>">
                 <?= icon('edit', 15) ?><span>Edit</span>
               </button>
-              <form method="post" data-confirm="<?= $resUser['status'] === 'active' ? 'Deactivate this resident account? They will not be able to log in.' : 'Reactivate this resident account?' ?>">
+              <form method="post" data-confirm-title="<?= $resUser['status'] === 'active' ? ('Deactivate ' . e($resUser['full_name']) . '?') : ('Reactivate ' . e($resUser['full_name']) . '?') ?>" data-confirm-cta="<?= $resUser['status'] === 'active' ? 'Deactivate' : 'Reactivate' ?>" data-confirm-tone="<?= $resUser['status'] === 'active' ? 'warning' : 'primary' ?>" data-confirm="<?= $resUser['status'] === 'active' ? 'They will no longer be able to log in until reactivated.' : 'They will regain access to sign in and submit reports.' ?>">
                 <?= csrfField() ?>
                 <input type="hidden" name="action" value="toggle">
                 <input type="hidden" name="id" value="<?= (int) $resUser['id'] ?>">
                 <button class="row-menu-item" type="submit" role="menuitem"><?= icon('power', 15) ?><span><?= $resUser['status'] === 'active' ? 'Deactivate' : 'Activate' ?></span></button>
               </form>
               <div class="row-menu-sep" role="separator"></div>
-              <form method="post" data-confirm="Soft delete this resident account? Their report history is preserved and they can be restored from the Archived filter.">
+              <form method="post" data-confirm-title="Delete <?= e($resUser['full_name']) ?>?" data-confirm-cta="Delete" data-confirm-tone="danger" data-confirm="Their report history is preserved and they can be restored anytime from the Archived filter.">
                 <?= csrfField() ?>
                 <input type="hidden" name="action" value="delete">
                 <input type="hidden" name="id" value="<?= (int) $resUser['id'] ?>">
