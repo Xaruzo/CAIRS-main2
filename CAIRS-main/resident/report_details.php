@@ -20,6 +20,7 @@ require __DIR__ . '/../includes/header.php';
   </div>
   <div class="page-actions">
     <?= badge($r['status']) ?>
+    <a class="btn ghost small noprint" href="my_reports.php"><?= icon('arrow-left', 15) ?> Back to reports</a>
     <button type="button" class="btn ghost small noprint" data-print>Print / Save as PDF</button>
   </div>
 </div>

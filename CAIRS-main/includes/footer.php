@@ -12,9 +12,16 @@
               <?= renderAvatar($userProfile, 'avatar-xl', false) ?>
               <button type="button" class="pm-avatar-crop-fab" id="pm-crop-fab" title="Crop photo" aria-label="Crop photo"<?= $userProfile['avatar_type'] === 'image' ? '' : ' hidden' ?>><?= icon('crop', 12) ?></button>
             </div>
-            <h4 class="pm-spot-name" data-pm-preview-name><?= e($userProfile['full_name']) ?></h4>
-            <p class="pm-spot-email"><?= e($userProfile['email']) ?></p>
-            <span class="pm-role-tag"><span class="pm-status-dot" aria-hidden="true"></span><span><?= e(strtoupper($userProfile['role'])) ?></span></span>
+            <div class="pm-spot-info">
+              <div class="pm-spot-title-row">
+                <h4 class="pm-spot-name" data-pm-preview-name><?= e($userProfile['full_name']) ?></h4>
+                <span class="pm-role-tag"><span class="pm-status-dot" aria-hidden="true"></span><span><?= e(strtoupper($userProfile['role'])) ?></span></span>
+              </div>
+              <p class="pm-spot-email"><?= e($userProfile['email']) ?></p>
+              <p class="pm-avatar-spec" id="pm-avatar-spec">
+                <?= $userProfile['avatar_shape'] === 'badge' ? 'Badge' : 'Circle' ?> &middot; 256&times;256px
+              </p>
+            </div>
 
             <div class="pm-shape-toggle" role="group" aria-label="Avatar shape">
               <button type="button" class="pm-shape-btn<?= $userProfile['avatar_shape'] === 'badge' ? ' is-active' : '' ?>" data-pm-shape="badge">
@@ -24,9 +31,6 @@
                 <span class="pm-shape-ic pm-shape-ci" aria-hidden="true"></span><span>Circle</span>
               </button>
             </div>
-            <p class="pm-avatar-spec" id="pm-avatar-spec">
-              <?= $userProfile['avatar_shape'] === 'badge' ? 'Badge' : 'Circle' ?> &middot; 256&times;256px
-            </p>
           </div>
 
           <div class="pm-meta-list">
@@ -50,9 +54,12 @@
         <div class="pm-workspace">
           <div class="pm-top-bar">
             <div class="pm-top-head">
-              <div>
-                <h3 id="profile-modal-title">Edit Profile &amp; Account</h3>
-                <p class="muted">Customize your avatar, barangay contact details, and password</p>
+              <div class="pm-top-brand">
+                <span class="pm-top-ic" aria-hidden="true"><?= icon('user', 17) ?></span>
+                <div>
+                  <h3 id="profile-modal-title">Edit Profile &amp; Account</h3>
+                  <p class="muted">Customize your avatar, barangay contact details, and password</p>
+                </div>
               </div>
               <button type="button" class="notif-head-ic" data-modal-close aria-label="Close dialog"><?= icon('x', 16) ?></button>
             </div>
@@ -60,10 +67,10 @@
             <nav class="pm-tabs" role="tablist" aria-label="Profile sections">
               <span class="pm-tab-slider" id="pm-tab-slider" aria-hidden="true"></span>
               <button type="button" class="pm-tab-btn is-active" role="tab" aria-selected="true" data-pm-tab="identity" data-pm-step="1">
-                <?= icon('user', 15) ?><span>Profile &amp; Avatar</span>
+                <?= icon('user', 15) ?><span class="pm-tab-full">Profile &amp; Avatar</span><span class="pm-tab-short">Profile</span>
               </button>
               <button type="button" class="pm-tab-btn" role="tab" aria-selected="false" data-pm-tab="contact" data-pm-step="2">
-                <?= icon('pin', 15) ?><span>Contact &amp; Barangay</span>
+                <?= icon('pin', 15) ?><span class="pm-tab-full">Contact &amp; Barangay</span><span class="pm-tab-short">Contact</span>
               </button>
               <button type="button" class="pm-tab-btn" role="tab" aria-selected="false" data-pm-tab="security" data-pm-step="3">
                 <?= icon('lock', 15) ?><span>Security</span>
@@ -109,7 +116,7 @@
                   <button type="button" class="btn ghost small" id="pm-camera-btn"><?= icon('camera', 14) ?><span>Take Photo</span></button>
                   <button type="button" class="btn ghost small" id="pm-crop-btn"<?= $userProfile['avatar_type'] === 'image' ? '' : ' disabled' ?>><?= icon('crop', 14) ?><span>Crop</span></button>
                   <button type="button" class="btn ghost small" id="pm-url-toggle-btn"><?= icon('link', 14) ?><span>Image URL</span></button>
-                  <button type="button" class="pm-trash-btn" id="pm-reset-avatar-btn" title="Remove photo and reset to badge" aria-label="Reset avatar to badge"><?= icon('trash', 14) ?></button>
+                  <button type="button" class="pm-trash-btn" id="pm-reset-avatar-btn" title="Remove photo and reset to badge" aria-label="Reset avatar to badge"><?= icon('trash', 14) ?><span class="pm-trash-label">Remove Photo</span></button>
                 </div>
 
                 <div class="pm-subpanel" id="pm-camera-panel" hidden>
@@ -273,7 +280,10 @@
 
           <div class="pm-footer">
             <span class="pm-sync-note"><?= icon('shield', 15) ?><span>Synced across your CAIRS session</span></span>
-            <button type="submit" class="btn" id="pm-save-btn"><?= icon('check-simple', 16) ?><span>Save Changes</span></button>
+            <div class="pm-footer-actions">
+              <button type="button" class="btn ghost pm-cancel-btn" data-modal-close>Cancel</button>
+              <button type="submit" class="btn" id="pm-save-btn"><?= icon('check-simple', 16) ?><span>Save Changes</span></button>
+            </div>
           </div>
         </div>
       </div>

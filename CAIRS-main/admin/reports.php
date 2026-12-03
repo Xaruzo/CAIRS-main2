@@ -33,7 +33,8 @@ if ($cat > 0) {
 }
 if ($q !== '') {
     $like = '%' . $q . '%';
-    $sql .= ' AND (r.title LIKE ? OR r.location LIKE ? OR res.full_name LIKE ?)';
+    $sql .= " AND (r.title LIKE ? OR r.location LIKE ? OR res.full_name LIKE ? OR CONCAT('CAIRS-', LPAD(r.id, 5, '0')) LIKE ?)";
+    $params[] = $like;
     $params[] = $like;
     $params[] = $like;
     $params[] = $like;
@@ -138,7 +139,7 @@ require __DIR__ . '/../includes/header.php';
 </div>
 <form class="filters" method="get">
   <?php if ($sosOnly): ?><input type="hidden" name="sos" value="1"><?php endif; ?>
-  <input class="filter-search" name="q" placeholder="Search title, location or resident" value="<?= e($q) ?>">
+  <input class="filter-search" name="q" placeholder="Search ref, title, location or resident" value="<?= e($q) ?>">
   <div class="filter-field">
     <select name="status" aria-label="Status">
       <option value="">All statuses</option>

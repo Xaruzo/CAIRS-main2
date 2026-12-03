@@ -201,12 +201,12 @@ $pageDesc = "{$site} - Community Assistance and Incident Reporting System for ba
     <button class="nav-toggle" type="button" aria-label="Open navigation menu" aria-controls="sidebar" aria-expanded="false" title="Open navigation menu"><?= icon('menu', 20) ?></button>
     <nav class="crumbs" aria-label="Breadcrumb">
       <a class="crumb-root" href="<?= BASE_URL ?>/<?= homeFor($u['role']) ?>">Home</a><span class="sep">/</span>
-      <span><?= e(ucfirst($u['role'])) ?></span><span class="sep">/</span><strong><?= e($pageTitle) ?></strong>
+      <a href="<?= BASE_URL ?>/<?= homeFor($u['role']) ?>"><?= e(ucfirst($u['role'])) ?></a><span class="sep">/</span><strong><?= e($pageTitle) ?></strong>
     </nav>
     <?php if ($u['role'] === 'admin'): ?>
     <form class="search" action="<?= BASE_URL ?>/admin/reports.php" method="get" role="search">
       <?= icon('search', 17) ?><label class="sr-only" for="top-search">Search reports</label>
-      <input id="top-search" type="search" name="q" placeholder="Search reports...">
+      <input id="top-search" type="search" name="q" placeholder="Search reports or CAIRS-ID..." autocomplete="off" value="<?= e($current === 'admin/reports.php' ? (string) ($_GET['q'] ?? '') : '') ?>">
     </form>
     <?php endif; ?>
     <div class="top-actions">

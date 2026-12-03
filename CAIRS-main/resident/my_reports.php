@@ -20,6 +20,13 @@ $stmt = pdo()->prepare($sql);
 $stmt->execute($params);
 $rows = $stmt->fetchAll();
 
+$totalAllCnt = count($rows);
+if ($status !== '') {
+    $cStmt = pdo()->prepare('SELECT COUNT(*) FROM reports WHERE resident_id = ?');
+    $cStmt->execute([$uid]);
+    $totalAllCnt = (int) $cStmt->fetchColumn();
+}
+
 $title = 'My reports';
 require __DIR__ . '/../includes/header.php';
 ?>
@@ -42,16 +49,30 @@ require __DIR__ . '/../includes/header.php';
     </select>
   </div>
   <?php if ($status): ?><a class="btn ghost" href="my_reports.php">Reset</a><?php endif; ?>
+  <div class="filters-end">
+    <span class="filters-count"><?= count($rows) ?> of <?= $totalAllCnt ?> shown</span>
+    <div class="view-switch" role="group" aria-label="Layout view" data-dir-switch="my_reports">
+      <button type="button" class="view-switch-btn is-active" data-view-mode="table" aria-pressed="true"><?= icon('list', 14) ?><span>Table</span></button>
+      <button type="button" class="view-switch-btn" data-view-mode="grid" aria-pressed="false"><?= icon('grid', 14) ?><span>Cards</span></button>
+    </div>
+  </div>
 </form>
-<div class="card tablewrap">
+<div class="card tablewrap<?= $rows ? ' has-mobile-cards' : '' ?>" data-dir-view="my_reports">
 <?php if (!$rows): ?><p class="empty">No reports found.</p><?php else: ?>
-<table>
-  <tr><th>Ref</th><th>Title</th><th>Category</th><th>Filed</th><th>Status</th><th class="act">Action</th></tr>
+<table class="dir-table reports-table">
+  <thead><tr><th>Ref</th><th>Title</th><th>Category</th><th>Filed</th><th>Status</th><th class="act">Action</th></tr></thead>
+  <tbody>
   <?php foreach ($rows as $r): ?>
-  <tr><td><?= refNo($r['id']) ?></td><td><?= e($r['title']) ?></td><td><?= e($r['category']) ?></td>
-      <td><?= e(fmtDate($r['created_at'])) ?></td><td><?= badge($r['status']) ?></td>
-      <td class="act"><a href="report_details.php?id=<?= (int) $r['id'] ?>">View</a></td></tr>
+  <tr>
+    <td data-label="Reference"><span class="ref-cell"><?= refNo($r['id']) ?></span></td>
+    <td data-label="Title"><span class="title-cell"><span class="row-title"><?= e($r['title']) ?></span><?php if (!empty($r['is_sos'])): ?><span class="badge sos">SOS</span><?php endif; ?></span></td>
+    <td data-label="Category"><?= e($r['category']) ?></td>
+    <td data-label="Filed"><?= e(fmtDate($r['created_at'])) ?></td>
+    <td data-label="Status"><?= badge($r['status']) ?></td>
+    <td class="act" data-label="Action"><a href="report_details.php?id=<?= (int) $r['id'] ?>">View</a></td>
+  </tr>
   <?php endforeach; ?>
+  </tbody>
 </table>
 <?php endif; ?>
 </div>

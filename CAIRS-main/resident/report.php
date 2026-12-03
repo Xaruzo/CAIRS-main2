@@ -123,8 +123,8 @@ require __DIR__ . '/../includes/header.php';
         <input id="title" name="title" maxlength="150" placeholder="Short summary of the incident" required value="<?= e($old['title']) ?>">
         <label for="location">Location</label>
         <input id="location" name="location" placeholder="Street, purok, or landmark" required autocomplete="one-time-code" data-addr-ac="location" value="<?= e($old['location']) ?>">
-        <label for="description">What happened?</label>
-        <textarea id="description" name="description" placeholder="Include helpful details such as hazards, people affected, or landmarks." required><?= e($old['description']) ?></textarea>
+        <div class="label-row"><label for="description">What happened?</label><span class="char-count" id="report-desc-count">0 / 10 min chars</span></div>
+        <textarea id="description" name="description" minlength="10" placeholder="Include helpful details such as hazards, people affected, or landmarks." required><?= e($old['description']) ?></textarea>
       </div>
       <div>
         <label>Pin the exact spot (optional)</label>

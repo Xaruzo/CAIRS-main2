@@ -12,7 +12,13 @@ if (!$r) {
     redirectTo('admin/reports.php');
 }
 
-$volStmt = pdo()->prepare("SELECT * FROM users WHERE role = 'volunteer' AND ((status = 'active' AND deleted_at IS NULL) OR id = ?) ORDER BY full_name ASC");
+$volStmt = pdo()->prepare(
+    "SELECT u.*,
+            (SELECT COUNT(*) FROM reports rp WHERE rp.volunteer_id = u.id AND rp.status IN ('assigned', 'in_progress')) AS active_jobs
+     FROM users u
+     WHERE u.role = 'volunteer' AND ((u.status = 'active' AND u.deleted_at IS NULL) OR u.id = ?)
+     ORDER BY u.full_name ASC"
+);
 $volStmt->execute([(int) ($r['volunteer_id'] ?? 0)]);
 $vols = $volStmt->fetchAll();
 $statuses = ['pending', 'assigned', 'in_progress', 'resolved', 'rejected'];
@@ -93,6 +99,7 @@ require __DIR__ . '/../includes/header.php';
   </div>
   <div class="page-actions">
     <?= badge($r['status']) ?>
+    <a class="btn ghost small noprint" href="reports.php"><?= icon('arrow-left', 15) ?> Back to reports</a>
     <button type="button" class="btn ghost small noprint" data-print>Print / Save as PDF</button>
   </div>
 </div>
@@ -103,7 +110,7 @@ require __DIR__ . '/../includes/header.php';
         <dt>Reference</dt><dd><?= refNo($r['id']) ?></dd>
         <dt>Category</dt><dd><?= e($r['category']) ?></dd>
         <dt>Location</dt><dd><?= e($r['location']) ?></dd>
-        <dt>Resident</dt><dd><?= e($r['resident_name']) ?> <span class="muted"><?= e($r['resident_phone']) ?></span></dd>
+        <dt>Resident</dt><dd><?= e($r['resident_name']) ?><?php if (!empty($r['resident_phone'])): ?> <a class="tel-link" href="tel:<?= e(preg_replace('/[^0-9+]/', '', (string) $r['resident_phone'])) ?>"><?= icon('phone', 14) ?> <?= e($r['resident_phone']) ?></a><?php endif; ?></dd>
         <dt>Filed</dt><dd><?= e(fmtDate($r['created_at'])) ?></dd>
       </dl>
       <h3 style="margin-top:20px">Description</h3>
@@ -121,7 +128,7 @@ require __DIR__ . '/../includes/header.php';
       <label for="volunteer_id">Volunteer</label>
       <select id="volunteer_id" name="volunteer_id">
         <option value="0">Not assigned</option>
-        <?php foreach ($vols as $v): ?><option value="<?= (int) $v['id'] ?>" <?= (int) $r['volunteer_id'] === (int) $v['id'] ? 'selected' : '' ?>><?= e($v['full_name']) ?><?= !empty($v['deleted_at']) ? ' (archived)' : ($v['status'] !== 'active' ? ' (inactive)' : '') ?></option><?php endforeach; ?>
+        <?php foreach ($vols as $v): ?><option value="<?= (int) $v['id'] ?>" <?= (int) $r['volunteer_id'] === (int) $v['id'] ? 'selected' : '' ?>><?= e($v['full_name']) ?><?= !empty($v['deleted_at']) ? ' (archived)' : ($v['status'] !== 'active' ? ' (inactive)' : ' (' . (int) ($v['active_jobs'] ?? 0) . ' active)') ?></option><?php endforeach; ?>
       </select>
       <label for="priority">Priority</label>
       <select id="priority" name="priority">
