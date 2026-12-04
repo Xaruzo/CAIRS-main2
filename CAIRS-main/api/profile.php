@@ -40,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     echo json_encode([
         'full_name' => $u['full_name'],
         'email' => $u['email'],
-        'phone' => $u['phone'] ?? '',
+        'phone' => fmtPhDisplay($u['phone'] ?? ''),
         'address' => $u['address'] ?? '',
         'role' => $u['role'],
         'created_at' => $u['created_at'],
@@ -79,7 +79,9 @@ $fail = function (string $msg, string $field): never {
 
 if ($name === '') $fail('Enter your full name.', 'name');
 if (mb_strlen($name) > 100) $fail('Name is too long.', 'name');
-if (mb_strlen($phone) > 40) $fail('Phone number is too long.', 'phone');
+$phoneRes = parsePhMobile($phone);
+if (!$phoneRes['ok']) $fail($phoneRes['error'], 'phone');
+$phone = $phoneRes['value'];
 if (mb_strlen($addr) > 200) $fail('Address is too long.', 'address');
 if ($u['role'] === 'resident' && $addr === '') $fail('Enter your address or purok.', 'address');
 

@@ -27,7 +27,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($old['full_name'] === '') $errors[] = 'Enter your full name.';
                 if (mb_strlen($old['full_name']) > 100) $errors[] = 'Name must be 100 characters or fewer.';
                 if (mb_strlen($old['email']) > 150) $errors[] = 'Email must be 150 characters or fewer.';
-                if (mb_strlen($old['phone']) > 40) $errors[] = 'Phone number must be 40 characters or fewer.';
+                $phoneRes = parsePhMobile($old['phone']);
+                if (!$phoneRes['ok']) $errors[] = $phoneRes['error'];
+                else $old['phone'] = $phoneRes['value'];
                 if (mb_strlen($old['address']) > 200) $errors[] = 'Address must be 200 characters or fewer.';
         if (!filter_var($old['email'], FILTER_VALIDATE_EMAIL)) $errors[] = 'Enter a valid email address.';
         if ($old['address'] === '') $errors[] = 'Enter your address or purok.';
@@ -128,7 +130,7 @@ require __DIR__ . '/includes/header.php';
                 <div class="auth-label-row"><label for="phone">Mobile number</label><span class="auth-opt">Optional</span></div>
                 <div class="pm-input-ic">
                   <?= icon('phone', 16) ?>
-                  <input type="tel" id="phone" name="phone" placeholder="09XX XXX XXXX" autocomplete="tel" value="<?= e($old['phone']) ?>">
+                  <input type="tel" inputmode="tel" data-ph-mobile id="phone" name="phone" maxlength="20" placeholder="+63 9XX XXX XXXX" autocomplete="tel" value="<?= e(fmtPhDisplay($old['phone'])) ?>">
                 </div>
               </div>
             </div>

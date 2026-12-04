@@ -61,7 +61,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($action === 'edit') {
         $id = (int) ($_POST['id'] ?? 0);
         $fullName = trim((string) ($_POST['full_name'] ?? ''));
-        $phone = trim((string) ($_POST['phone'] ?? ''));
+        $phoneRes = parsePhMobile(trim((string) ($_POST['phone'] ?? '')));
+        $phone = $phoneRes['value'];
         $address = trim((string) ($_POST['address'] ?? ''));
         $newPw = (string) ($_POST['password'] ?? '');
         $role = trim((string) ($_POST['role'] ?? 'volunteer'));
@@ -69,6 +70,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($id <= 0 || $fullName === '') {
             setFlash('Enter a valid name for the volunteer.', 'error');
+        } elseif (!$phoneRes['ok']) {
+            setFlash($phoneRes['error'], 'error');
         } elseif (!in_array($role, $allowedRoles, true)) {
             setFlash('Choose a valid account role.', 'error');
         } elseif ($newPw !== '' && strlen($newPw) < 6) {
@@ -108,10 +111,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'phone' => trim((string) ($_POST['phone'] ?? '')),
         'address' => trim((string) ($_POST['address'] ?? '')),
     ];
+    $phoneRes = parsePhMobile($old['phone']);
+    if ($phoneRes['ok']) {
+        $old['phone'] = $phoneRes['value'];
+    }
     $pass = (string) ($_POST['password'] ?? '');
 
     if ($old['full_name'] === '') $errors[] = "Enter the volunteer's name.";
     if (!filter_var($old['email'], FILTER_VALIDATE_EMAIL)) $errors[] = 'Enter a valid email address.';
+    if (!$phoneRes['ok']) $errors[] = $phoneRes['error'];
     if (strlen($pass) < 6) $errors[] = 'Password must be at least 6 characters.';
     if (!$errors) {
         $chk = pdo()->prepare('SELECT id, deleted_at FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1');
@@ -198,7 +206,7 @@ if (isset($_GET['export'])) {
         fputcsv($out, array_map('csvSafe', [
             $v['full_name'],
             $v['email'],
-            $v['phone'] ?: '',
+            fmtPhDisplay($v['phone'] ?? ''),
             $v['address'] ?: '',
             $v['active_jobs'],
             $v['done'],
@@ -312,7 +320,7 @@ require __DIR__ . '/../includes/header.php';
     <td data-label="Contact">
       <div class="contact-stack">
         <span class="contact-line"><?= icon('mail', 14) ?><span><?= e($volUser['email']) ?></span></span>
-        <span class="contact-line is-sub is-phone"><?= icon('phone', 14) ?><span><?= e($volUser['phone'] ?: 'No phone saved') ?></span></span>
+        <span class="contact-line is-sub is-phone"><?= icon('phone', 14) ?><span><?= e(fmtPhDisplay($volUser['phone'] ?? '') ?: 'No phone saved') ?></span></span>
       </div>
     </td>
     <td data-label="Workload &amp; Rate">
@@ -352,7 +360,7 @@ require __DIR__ . '/../includes/header.php';
                     data-id="<?= (int) $volUser['id'] ?>"
                     data-name="<?= e($volUser['full_name']) ?>"
                     data-email="<?= e($volUser['email']) ?>"
-                    data-phone="<?= e($volUser['phone'] ?? '') ?>"
+                    data-phone="<?= e(fmtPhDisplay($volUser['phone'] ?? '')) ?>"
                     data-address="<?= e($volUser['address'] ?? '') ?>"
                     data-role="<?= e($volUser['role']) ?>">
               <?= icon('edit', 15) ?><span>Edit profile</span>
@@ -408,7 +416,7 @@ require __DIR__ . '/../includes/header.php';
           </div>
           <div>
             <label for="phone">Mobile number</label>
-            <input id="phone" name="phone" placeholder="09XX-XXX-XXXX" value="<?= e($old['phone']) ?>">
+            <input type="tel" inputmode="tel" data-ph-mobile id="phone" name="phone" maxlength="20" placeholder="+63 9XX XXX XXXX" value="<?= e(fmtPhDisplay($old['phone'])) ?>">
           </div>
         </div>
         <label for="address">Assigned area / station</label>
@@ -456,7 +464,7 @@ require __DIR__ . '/../includes/header.php';
           </div>
           <div>
             <label for="vol-edit-phone">Mobile number</label>
-            <input id="vol-edit-phone" name="phone" placeholder="09XX-XXX-XXXX">
+            <input type="tel" inputmode="tel" data-ph-mobile id="vol-edit-phone" name="phone" maxlength="20" placeholder="+63 9XX XXX XXXX">
           </div>
         </div>
         <label for="vol-edit-address">Assigned area / station</label>

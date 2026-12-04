@@ -42,6 +42,102 @@ function fmtManilaDateLong(): string
     return $dt->format('l, F j, Y');
 }
 
+function parsePhMobile(?string $raw): array
+{
+    $s = trim((string) ($raw ?? ''));
+    if ($s === '') {
+        return ['ok' => true, 'value' => ''];
+    }
+    if (preg_match('/[a-zA-Z]/', $s)) {
+        return ['ok' => false, 'value' => $s, 'error' => 'Enter a valid Philippine mobile number (e.g. +63 917 123 4567).'];
+    }
+    $compact = preg_replace('/[\s\-().]+/', '', $s) ?? '';
+    if (preg_match('/^(?:\+?63|0)?(9\d{9}|89[5-8]\d{7})$/', $compact, $m)) {
+        $sub = $m[1];
+        return [
+            'ok' => true,
+            'value' => '+63 ' . substr($sub, 0, 3) . ' ' . substr($sub, 3, 3) . ' ' . substr($sub, 6, 4),
+        ];
+    }
+    return ['ok' => false, 'value' => $s, 'error' => 'Enter a valid Philippine mobile number (e.g. +63 917 123 4567).'];
+}
+
+function parsePhHotline(?string $raw): array
+{
+    $s = trim((string) ($raw ?? ''));
+    if ($s === '') {
+        return ['ok' => true, 'value' => ''];
+    }
+    if (preg_match('/[a-zA-Z]/', $s)) {
+        return ['ok' => false, 'value' => $s, 'error' => 'Enter a valid Philippine hotline (e.g. 911, 117, 143, (086) 211-XXXX, or +63 9XX XXX XXXX).'];
+    }
+    $mob = parsePhMobile($s);
+    if ($mob['ok']) {
+        return $mob;
+    }
+    $compact = preg_replace('/[\s\-().]+/', '', $s) ?? '';
+    $isIntl = str_starts_with($compact, '+63') || str_starts_with($compact, '63');
+    if (preg_match('/^\d{3,5}$/', $compact)) {
+        return ['ok' => true, 'value' => $compact];
+    }
+    if (preg_match('/^1800(\d{7,10})$/', $compact, $m)) {
+        return ['ok' => true, 'value' => '1-800-' . $m[1]];
+    }
+    if (preg_match('/^(?:\+?63|0)2(\d{4})(\d{4})$/', $compact, $m)) {
+        return ['ok' => true, 'value' => $isIntl ? '+63 2 ' . $m[1] . ' ' . $m[2] : '(02) ' . $m[1] . '-' . $m[2]];
+    }
+    if (preg_match('/^(?:\+?63|0)2(\d{3})(\d{4})$/', $compact, $m)) {
+        return ['ok' => true, 'value' => $isIntl ? '+63 2 ' . $m[1] . ' ' . $m[2] : '(02) ' . $m[1] . '-' . $m[2]];
+    }
+    if (preg_match('/^(?:\+?63|0)([3-8]\d)(\d{3})(\d{4})$/', $compact, $m)) {
+        return ['ok' => true, 'value' => $isIntl ? '+63 ' . $m[1] . ' ' . $m[2] . ' ' . $m[3] : '(0' . $m[1] . ') ' . $m[2] . '-' . $m[3]];
+    }
+    if (preg_match('/^(\d{3})(\d{4})$/', $compact, $m)) {
+        return ['ok' => true, 'value' => $m[1] . '-' . $m[2]];
+    }
+    return ['ok' => false, 'value' => $s, 'error' => 'Enter a valid Philippine hotline (e.g. 911, 117, 143, (086) 211-XXXX, or +63 9XX XXX XXXX).'];
+}
+
+function fmtPhDisplay(?string $raw): string
+{
+    $s = trim((string) ($raw ?? ''));
+    if ($s === '') {
+        return '';
+    }
+    $mob = parsePhMobile($s);
+    if ($mob['ok'] && $mob['value'] !== '') {
+        return $mob['value'];
+    }
+    $hot = parsePhHotline($s);
+    if ($hot['ok'] && $hot['value'] !== '') {
+        return $hot['value'];
+    }
+    return $s;
+}
+
+function phTelHref(?string $raw): string
+{
+    $s = trim((string) ($raw ?? ''));
+    if ($s === '') {
+        return '';
+    }
+    $mob = parsePhMobile($s);
+    if ($mob['ok'] && $mob['value'] !== '') {
+        return str_replace(' ', '', $mob['value']);
+    }
+    $compact = preg_replace('/[^0-9+]/', '', $s) ?? '';
+    if (preg_match('/^\d{3,5}$/', $compact)) {
+        return $compact;
+    }
+    if (preg_match('/^0([2-8]\d{7,9})$/', $compact, $m)) {
+        return '+63' . $m[1];
+    }
+    if (preg_match('/^63([2-8]\d{7,9})$/', $compact, $m)) {
+        return '+63' . $m[1];
+    }
+    return $compact;
+}
+
 function statusLabel(?string $s): string
 {
     return ucwords(str_replace('_', ' ', (string) $s));
@@ -549,15 +645,16 @@ function renderHotlines(): string
     $items = [
         ['Emergency', setting('emergency_hotline', '911'), 'siren'],
         ['Barangay', setting('contact_phone', ''), 'shield'],
-        ['Fire', setting('hotline_fire', ''), 'flame'],
-        ['Police', setting('hotline_police', ''), 'shield'],
-        ['Medical', setting('hotline_medical', ''), 'plus'],
+        ['Fire (BFP)', setting('hotline_fire', ''), 'flame'],
+        ['Police (PNP)', setting('hotline_police', ''), 'shield'],
+        ['Medical / EMS', setting('hotline_medical', ''), 'plus'],
     ];
     $links = '';
     foreach ($items as [$label, $num, $ic]) {
-        if ($num === '') continue;
-        $tel = preg_replace('/[^0-9+]/', '', $num);
-        $links .= '<a class="hotline" href="tel:' . e($tel) . '">' . icon($ic, 20) . '<span><small>' . e($label) . '</small><b>' . e($num) . '</b></span></a>';
+        $disp = fmtPhDisplay((string) $num);
+        if ($disp === '') continue;
+        $tel = phTelHref($disp);
+        $links .= '<a class="hotline" href="tel:' . e($tel) . '">' . icon($ic, 20) . '<span><small>' . e($label) . '</small><b>' . e($disp) . '</b></span></a>';
     }
     return '<div class="hotlines">' . $links . '</div>';
 }

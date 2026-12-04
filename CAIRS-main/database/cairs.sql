@@ -104,7 +104,7 @@ INSERT IGNORE INTO `categories` (`id`, `name`) VALUES
 INSERT IGNORE INTO `settings` (`k`, `v`) VALUES
   ('site_name', 'CAIRS'),
   ('barangay_name', 'Barangay Victoria, Tago, Surigao del Sur'),
-  ('contact_phone', '0912-345-6789'),
+  ('contact_phone', '+63 912 345 6789'),
   ('map_lat', '9.0349'),
   ('map_lng', '126.2105'),
   ('emergency_hotline', '911'),

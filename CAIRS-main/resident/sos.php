@@ -61,7 +61,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $home = $user['address'] ?: 'not provided';
     $location = mb_substr($lat !== null ? "Sent from live GPS location (home: {$home})" : "No GPS. Home address: {$home}", 0, 255);
     $titleText = "SOS: {$label}";
-    $desc = 'EMERGENCY SOS sent by ' . ($user['full_name'] ?: 'Resident') . ". Type: {$label}. Contact number: " . ($user['phone'] ?: 'not provided') . '.';
+    $desc = 'EMERGENCY SOS sent by ' . ($user['full_name'] ?: 'Resident') . ". Type: {$label}. Contact number: " . (fmtPhDisplay($user['phone'] ?? '') ?: 'not provided') . '.';
 
     $stmt = pdo()->prepare(
         'INSERT INTO reports (resident_id, category_id, title, description, location, latitude, longitude, priority, status, is_sos)

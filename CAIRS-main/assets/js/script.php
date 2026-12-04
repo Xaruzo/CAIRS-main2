@@ -29,6 +29,109 @@ header('X-Content-Type-Options: nosniff');
     return APP_BASE + path;
   }
 
+  function formatPhMobile(raw) {
+    var s = String(raw || '').trim();
+    if (!s || /[a-zA-Z]/.test(s)) return s;
+    var compact = s.replace(/[\s\-().]+/g, '');
+    var m = compact.match(/^(?:\+?63|0)?(9\d{9}|89[5-8]\d{7})$/);
+    if (!m) return s;
+    var sub = m[1];
+    return '+63 ' + sub.slice(0, 3) + ' ' + sub.slice(3, 6) + ' ' + sub.slice(6, 10);
+  }
+
+  function formatPhMobileTyping(raw) {
+    var s = String(raw || '');
+    if (!s || /[a-zA-Z]/.test(s)) return s;
+    var compact = s.replace(/[\s\-().]+/g, '');
+    var rest = '';
+    if (/^\+63/.test(compact)) {
+      rest = compact.slice(3);
+    } else if (/^63/.test(compact) && compact.length >= 3) {
+      rest = compact.slice(2);
+    } else if (/^0(?:9|89)/.test(compact)) {
+      rest = compact.slice(1);
+    } else if (/^(?:9|89)/.test(compact)) {
+      rest = compact;
+    } else {
+      return s;
+    }
+    rest = rest.replace(/\D/g, '').slice(0, 10);
+    if (!rest) return s.charAt(0) === '+' ? '+63 ' : s;
+    var out = '+63 ' + rest.slice(0, 3);
+    if (rest.length > 3) out += ' ' + rest.slice(3, 6);
+    if (rest.length > 6) out += ' ' + rest.slice(6, 10);
+    return out;
+  }
+
+  function formatPhHotline(raw) {
+    var s = String(raw || '').trim();
+    if (!s || /[a-zA-Z]/.test(s)) return s;
+    var mob = formatPhMobile(s);
+    if (mob !== s || /^\+63 (?:9|89)/.test(mob)) return mob;
+    var compact = s.replace(/[\s\-().]+/g, '');
+    var isIntl = compact.indexOf('+63') === 0 || compact.indexOf('63') === 0;
+    var m;
+    if (/^\d{3,5}$/.test(compact)) return compact;
+    if ((m = compact.match(/^1800(\d{7,10})$/))) return '1-800-' + m[1];
+    if ((m = compact.match(/^(?:\+?63|0)2(\d{4})(\d{4})$/))) return isIntl ? '+63 2 ' + m[1] + ' ' + m[2] : '(02) ' + m[1] + '-' + m[2];
+    if ((m = compact.match(/^(?:\+?63|0)2(\d{3})(\d{4})$/))) return isIntl ? '+63 2 ' + m[1] + ' ' + m[2] : '(02) ' + m[1] + '-' + m[2];
+    if ((m = compact.match(/^(?:\+?63|0)([3-8]\d)(\d{3})(\d{4})$/))) return isIntl ? '+63 ' + m[1] + ' ' + m[2] + ' ' + m[3] : '(0' + m[1] + ') ' + m[2] + '-' + m[3];
+    if ((m = compact.match(/^(\d{3})(\d{4})$/))) return m[1] + '-' + m[2];
+    return s;
+  }
+
+  function initPhPhoneInputs(scope) {
+    var root = scope || document;
+    $all('[data-ph-mobile]', root).forEach(function (inp) {
+      if (inp.dataset.phBound === '1') return;
+      inp.dataset.phBound = '1';
+      if (inp.value) inp.value = formatPhMobile(inp.value);
+      inp.addEventListener('input', function (ev) {
+        if (ev && ev.inputType && ev.inputType.indexOf('delete') === 0) return;
+        var atEnd = inp.selectionStart === inp.value.length && inp.selectionEnd === inp.value.length;
+        if (!atEnd) return;
+        var next = formatPhMobileTyping(inp.value);
+        if (next !== inp.value) inp.value = next;
+      });
+      inp.addEventListener('blur', function () {
+        var next = formatPhMobile(inp.value);
+        if (next !== inp.value) {
+          inp.value = next;
+          inp.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      });
+      if (inp.form && inp.form.dataset.phFormBound !== '1') {
+        inp.form.dataset.phFormBound = '1';
+        inp.form.addEventListener('submit', function () {
+          $all('[data-ph-mobile]', inp.form).forEach(function (f) {
+            f.value = formatPhMobile(f.value);
+          });
+        });
+      }
+    });
+
+    $all('[data-ph-hotline]', root).forEach(function (inp) {
+      if (inp.dataset.phBound === '1') return;
+      inp.dataset.phBound = '1';
+      if (inp.value) inp.value = formatPhHotline(inp.value);
+      inp.addEventListener('blur', function () {
+        var next = formatPhHotline(inp.value);
+        if (next !== inp.value) {
+          inp.value = next;
+          inp.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      });
+      if (inp.form && inp.form.dataset.phFormBound !== '1') {
+        inp.form.dataset.phFormBound = '1';
+        inp.form.addEventListener('submit', function () {
+          $all('[data-ph-hotline]', inp.form).forEach(function (f) {
+            f.value = formatPhHotline(f.value);
+          });
+        });
+      }
+    });
+  }
+
   var THEME_KEY = 'cairs_theme';
 
   function normalizeThemeMode(raw) {
@@ -3374,6 +3477,7 @@ header('X-Content-Type-Options: nosniff');
     initAutoGrowTextareas();
     ensureLeaflet(initMaps);
     initAddressAutocomplete(document);
+    initPhPhoneInputs(document);
     var autoModal = $('.modal[data-modal-autoopen]');
     if (autoModal) openModal(autoModal);
   }
@@ -4884,7 +4988,7 @@ header('X-Content-Type-Options: nosniff');
         el.textContent = computeInitials(curName);
       });
       if (metaPhoneEl && phoneInput) {
-        metaPhoneEl.textContent = phoneInput.value.trim() || 'Not set';
+        metaPhoneEl.textContent = formatPhMobile(phoneInput.value.trim()) || 'Not set';
       }
       if (metaAddressEl && addrInput) {
         metaAddressEl.textContent = addrInput.value.trim() || 'Not set';
@@ -5200,7 +5304,7 @@ header('X-Content-Type-Options: nosniff');
         .then(function (d) {
           if (!d) return;
           if (nameInput) nameInput.value = d.full_name || '';
-          if (phoneInput) phoneInput.value = d.phone || '';
+          if (phoneInput) phoneInput.value = formatPhMobile(d.phone || '');
           if (addrInput) addrInput.value = d.address || '';
           avatarState.avatar_type = d.avatar_type === 'image' ? 'image' : 'badge';
           avatarState.avatar_style = d.avatar_style || 'initials';
@@ -5228,9 +5332,11 @@ header('X-Content-Type-Options: nosniff');
         saveBtn.disabled = true;
         saveBtn.classList.add('is-loading');
       }
+      var formattedPhone = phoneInput ? formatPhMobile(phoneInput.value) : '';
+      if (phoneInput && formattedPhone !== phoneInput.value) phoneInput.value = formattedPhone;
       var payload = {
         full_name: nameInput ? nameInput.value : '',
-        phone: phoneInput ? phoneInput.value : '',
+        phone: formattedPhone,
         address: addrInput ? addrInput.value : '',
         current_password: curPwInput ? curPwInput.value : '',
         new_password: newPwInput ? newPwInput.value : '',
@@ -5275,7 +5381,7 @@ header('X-Content-Type-Options: nosniff');
             $all('[data-user-initials]').forEach(function (el) { el.textContent = u.initials; });
             $all('[data-user-avatar]').forEach(function (el) { applyAvatarToElement(el, avatarState, u.full_name); });
             if (detailsEl) {
-              var parts = [u.address, u.phone].filter(Boolean);
+              var parts = [u.address, formatPhMobile(u.phone)].filter(Boolean);
               detailsEl.textContent = parts.length ? parts.join(' · ') : 'No contact info yet';
             }
           }
@@ -5375,7 +5481,7 @@ header('X-Content-Type-Options: nosniff');
           if (idEl) idEl.value = btn.getAttribute('data-id') || '';
           if (nameEl) nameEl.value = btn.getAttribute('data-name') || '';
           if (emailEl) emailEl.value = btn.getAttribute('data-email') || '';
-          if (phoneEl) phoneEl.value = btn.getAttribute('data-phone') || '';
+          if (phoneEl) phoneEl.value = formatPhMobile(btn.getAttribute('data-phone') || '');
           if (addrEl) addrEl.value = btn.getAttribute('data-address') || '';
           if (pwEl) pwEl.value = '';
           if (roleEl) {
@@ -5414,7 +5520,7 @@ header('X-Content-Type-Options: nosniff');
           if (idEl) idEl.value = btn.getAttribute('data-id') || '';
           if (nameEl) nameEl.value = btn.getAttribute('data-name') || '';
           if (emailEl) emailEl.value = btn.getAttribute('data-email') || '';
-          if (phoneEl) phoneEl.value = btn.getAttribute('data-phone') || '';
+          if (phoneEl) phoneEl.value = formatPhMobile(btn.getAttribute('data-phone') || '');
           if (addrEl) addrEl.value = btn.getAttribute('data-address') || '';
           if (pwEl) pwEl.value = '';
           if (roleEl) {
@@ -5712,16 +5818,16 @@ header('X-Content-Type-Options: nosniff');
     if (hotPreview) {
       var hotInputs = [
         ['Emergency', 'emergency_hotline', 'siren'],
-        ['Fire', 'hotline_fire', 'flame'],
-        ['Police', 'hotline_police', 'shield'],
-        ['Medical', 'hotline_medical', 'plus'],
+        ['Fire (BFP)', 'hotline_fire', 'flame'],
+        ['Police (PNP)', 'hotline_police', 'shield'],
+        ['Medical / EMS', 'hotline_medical', 'plus'],
       ];
       function syncHotlinePreview() {
         hotPreview.textContent = '';
         var any = false;
         hotInputs.forEach(function (pair) {
           var inp = document.getElementById(pair[1]);
-          var val = inp ? inp.value.trim() : '';
+          var val = inp ? formatPhHotline(inp.value.trim()) : '';
           if (!val) return;
           any = true;
           var item = document.createElement('div');

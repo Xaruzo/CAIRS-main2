@@ -36,7 +36,7 @@
           <div class="pm-meta-list">
             <div class="pm-meta-item">
               <span class="pm-meta-k"><?= icon('phone', 13) ?><span>Mobile</span></span>
-              <span class="pm-meta-v" id="pm-meta-phone"><?= e($userProfile['phone'] ?: 'Not set') ?></span>
+              <span class="pm-meta-v" id="pm-meta-phone"><?= e(fmtPhDisplay($userProfile['phone'] ?? '') ?: 'Not set') ?></span>
             </div>
             <div class="pm-meta-item">
               <span class="pm-meta-k"><?= icon('pin', 13) ?><span>Location</span></span>
@@ -207,7 +207,7 @@
                     <label class="pm-lbl" for="pm-phone"><?= icon('phone', 14) ?><span>Mobile Number</span></label>
                     <div class="pm-input-ic">
                       <?= icon('phone', 16) ?>
-                      <input id="pm-phone" name="phone" placeholder="09XX-XXX-XXXX" value="<?= e($userProfile['phone']) ?>">
+                      <input type="tel" inputmode="tel" data-ph-mobile id="pm-phone" name="phone" maxlength="20" placeholder="+63 9XX XXX XXXX" value="<?= e(fmtPhDisplay($userProfile['phone'] ?? '')) ?>">
                     </div>
                   </div>
                   <div>

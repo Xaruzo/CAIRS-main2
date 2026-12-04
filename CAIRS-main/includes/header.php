@@ -152,7 +152,7 @@ $pageDesc = "{$site} - Community Assistance and Incident Reporting System for ba
         </div>
         <div class="sp-meta">
           <span>Details</span>
-          <b id="sp-details-text"><?= e(implode(' · ', array_filter([$userProfile['address'] ?? '', $userProfile['phone'] ?? ''])) ?: 'No contact info yet') ?></b>
+          <b id="sp-details-text"><?= e(implode(' · ', array_filter([$userProfile['address'] ?? '', fmtPhDisplay($userProfile['phone'] ?? '')])) ?: 'No contact info yet') ?></b>
         </div>
       </div>
       <div class="sp-menu">

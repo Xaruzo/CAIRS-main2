@@ -12,9 +12,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = (string) ($_POST['action'] ?? '');
 
     if ($action === 'site') {
-        foreach (['site_name', 'barangay_name', 'contact_phone'] as $k) {
+        $contactRes = parsePhHotline(trim((string) ($_POST['contact_phone'] ?? '')));
+        if (!$contactRes['ok']) {
+            setFlash($contactRes['error'], 'error');
+            redirectTo('admin/settings.php');
+        }
+        foreach (['site_name', 'barangay_name'] as $k) {
             setSetting($k, trim((string) ($_POST[$k] ?? '')));
         }
+        setSetting('contact_phone', $contactRes['value']);
         foreach (['map_lat', 'map_lng'] as $k) {
             $v = trim((string) ($_POST[$k] ?? ''));
             if ($v !== '' && is_numeric($v)) {
@@ -39,8 +45,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($action === 'hotlines') {
-        foreach (['emergency_hotline', 'hotline_fire', 'hotline_police', 'hotline_medical'] as $k) {
-            setSetting($k, mb_substr(trim((string) ($_POST[$k] ?? '')), 0, 50));
+        $hotKeys = [
+            'emergency_hotline' => 'Emergency hotline',
+            'hotline_fire' => 'Fire station (BFP)',
+            'hotline_police' => 'Police station (PNP)',
+            'hotline_medical' => 'Medical / EMS',
+        ];
+        $parsedHot = [];
+        foreach ($hotKeys as $k => $lbl) {
+            $res = parsePhHotline(mb_substr(trim((string) ($_POST[$k] ?? '')), 0, 50));
+            if (!$res['ok']) {
+                setFlash($lbl . ': ' . $res['error'], 'error');
+                redirectTo('admin/settings.php');
+            }
+            $parsedHot[$k] = $res['value'];
+        }
+        foreach ($parsedHot as $k => $val) {
+            setSetting($k, $val);
         }
         setFlash('Emergency hotlines updated.');
         redirectTo('admin/settings.php');
@@ -100,14 +121,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $siteName = setting('site_name', 'CAIRS');
 $brgyName = setting('barangay_name', 'Barangay Victoria, Tago, Surigao del Sur');
-$contactPhone = setting('contact_phone');
+$contactPhone = fmtPhDisplay(setting('contact_phone'));
 $mapLat = setting('map_lat', '9.0349');
 $mapLng = setting('map_lng', '126.2105');
 $hotlineVals = [
-    setting('emergency_hotline', '911'),
-    setting('hotline_fire'),
-    setting('hotline_police'),
-    setting('hotline_medical'),
+    fmtPhDisplay(setting('emergency_hotline', '911')),
+    fmtPhDisplay(setting('hotline_fire')),
+    fmtPhDisplay(setting('hotline_police')),
+    fmtPhDisplay(setting('hotline_medical')),
 ];
 $activeHotlines = count(array_filter($hotlineVals, static fn ($v) => trim((string) $v) !== ''));
 $adminAccounts = pdo()->query("SELECT id, full_name, email, phone, address, status, avatar_type, avatar_style, avatar_shape, avatar_url, created_at FROM users WHERE role = 'admin' AND deleted_at IS NULL ORDER BY created_at ASC")->fetchAll();
@@ -219,7 +240,7 @@ require __DIR__ . '/../includes/header.php';
             </div>
           </div>
           <label for="contact_phone">Barangay hall contact number</label>
-          <input id="contact_phone" name="contact_phone" placeholder="09XX-XXX-XXXX or landline" value="<?= e($contactPhone) ?>">
+          <input type="tel" inputmode="tel" data-ph-hotline id="contact_phone" name="contact_phone" maxlength="30" placeholder="+63 9XX XXX XXXX or (086) 211-XXXX" value="<?= e($contactPhone) ?>">
         </div>
         <div class="setting-foot">
           <span class="setting-foot-note">Updates sidebar brand and landing page header immediately.</span>
@@ -283,22 +304,22 @@ require __DIR__ . '/../includes/header.php';
         <div class="setting-body">
           <div class="form-row">
             <div>
-              <label for="emergency_hotline">Emergency (e.g. 911)</label>
-              <input id="emergency_hotline" name="emergency_hotline" maxlength="50" value="<?= e($hotlineVals[0]) ?>">
+              <label for="emergency_hotline">National emergency (911)</label>
+              <input type="tel" inputmode="tel" data-ph-hotline id="emergency_hotline" name="emergency_hotline" maxlength="50" placeholder="911" value="<?= e($hotlineVals[0]) ?>">
             </div>
             <div>
-              <label for="hotline_fire">Fire station</label>
-              <input id="hotline_fire" name="hotline_fire" maxlength="50" placeholder="(086) 211-XXXX" value="<?= e($hotlineVals[1]) ?>">
+              <label for="hotline_fire">Fire station (BFP)</label>
+              <input type="tel" inputmode="tel" data-ph-hotline id="hotline_fire" name="hotline_fire" maxlength="50" placeholder="(086) 211-XXXX or +63 9XX XXX XXXX" value="<?= e($hotlineVals[1]) ?>">
             </div>
           </div>
           <div class="form-row">
             <div>
-              <label for="hotline_police">Police station</label>
-              <input id="hotline_police" name="hotline_police" maxlength="50" placeholder="(086) 211-XXXX" value="<?= e($hotlineVals[2]) ?>">
+              <label for="hotline_police">Police station (PNP)</label>
+              <input type="tel" inputmode="tel" data-ph-hotline id="hotline_police" name="hotline_police" maxlength="50" placeholder="117, (086) 211-XXXX, or +63 9XX XXX XXXX" value="<?= e($hotlineVals[2]) ?>">
             </div>
             <div>
-              <label for="hotline_medical">Medical / Ambulance</label>
-              <input id="hotline_medical" name="hotline_medical" maxlength="50" placeholder="(086) 211-XXXX" value="<?= e($hotlineVals[3]) ?>">
+              <label for="hotline_medical">Medical / Ambulance (EMS)</label>
+              <input type="tel" inputmode="tel" data-ph-hotline id="hotline_medical" name="hotline_medical" maxlength="50" placeholder="143, (086) 211-XXXX, or +63 9XX XXX XXXX" value="<?= e($hotlineVals[3]) ?>">
             </div>
           </div>
 

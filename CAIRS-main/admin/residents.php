@@ -42,13 +42,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirectTo('admin/residents.php?status=deleted');
     } elseif ($action === 'add') {
         $fullName = trim((string) ($_POST['full_name'] ?? ''));
-        $email = trim((string) ($_POST['email'] ?? ''));
-        $phone = trim((string) ($_POST['phone'] ?? ''));
+        $phoneRaw = trim((string) ($_POST['phone'] ?? ''));
+        $phoneRes = parsePhMobile($phoneRaw);
+        $phone = $phoneRes['ok'] ? $phoneRes['value'] : $phoneRaw;
         $address = trim((string) ($_POST['address'] ?? ''));
         $pass = (string) ($_POST['password'] ?? '');
 
         if ($fullName === '') $errors[] = "Enter the resident's full name.";
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) $errors[] = 'Enter a valid email address.';
+        if (!$phoneRes['ok']) $errors[] = $phoneRes['error'];
         if ($address === '') $errors[] = 'Enter the resident address or purok.';
         if (strlen($pass) < 6) $errors[] = 'Temporary password must be at least 6 characters.';
 
@@ -76,7 +78,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($action === 'edit') {
         $id = (int) ($_POST['id'] ?? 0);
         $fullName = trim((string) ($_POST['full_name'] ?? ''));
-        $phone = trim((string) ($_POST['phone'] ?? ''));
+        $phoneRes = parsePhMobile(trim((string) ($_POST['phone'] ?? '')));
+        $phone = $phoneRes['value'];
         $address = trim((string) ($_POST['address'] ?? ''));
         $newPw = (string) ($_POST['password'] ?? '');
         $role = trim((string) ($_POST['role'] ?? 'resident'));
@@ -84,6 +87,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($id <= 0 || $fullName === '') {
             setFlash('Enter a valid full name for the resident.', 'error');
+        } elseif (!$phoneRes['ok']) {
+            setFlash($phoneRes['error'], 'error');
         } elseif (!in_array($role, $allowedRoles, true)) {
             setFlash('Choose a valid account role.', 'error');
         } elseif ($newPw !== '' && strlen($newPw) < 6) {
@@ -183,7 +188,7 @@ if (isset($_GET['export'])) {
         fputcsv($out, array_map('csvSafe', [
             $r['full_name'],
             $r['email'],
-            $r['phone'] ?: '',
+            fmtPhDisplay($r['phone'] ?? ''),
             $r['address'] ?: '',
             $r['total'],
             $r['open_reports'],
@@ -285,7 +290,7 @@ require __DIR__ . '/../includes/header.php';
       <td data-label="Contact">
         <div class="contact-stack">
           <span class="contact-line"><?= icon('mail', 14) ?><span><?= e($resUser['email']) ?></span></span>
-          <span class="contact-line is-sub is-phone"><?= icon('phone', 14) ?><span><?= e($resUser['phone'] ?: 'No phone saved') ?></span></span>
+          <span class="contact-line is-sub is-phone"><?= icon('phone', 14) ?><span><?= e(fmtPhDisplay($resUser['phone'] ?? '') ?: 'No phone saved') ?></span></span>
         </div>
       </td>
       <td data-label="Address / Purok">
@@ -329,7 +334,7 @@ require __DIR__ . '/../includes/header.php';
                       data-id="<?= (int) $resUser['id'] ?>"
                       data-name="<?= e($resUser['full_name']) ?>"
                       data-email="<?= e($resUser['email']) ?>"
-                      data-phone="<?= e($resUser['phone'] ?? '') ?>"
+                      data-phone="<?= e(fmtPhDisplay($resUser['phone'] ?? '')) ?>"
                       data-address="<?= e($resUser['address'] ?? '') ?>"
                       data-role="<?= e($resUser['role']) ?>">
                 <?= icon('edit', 15) ?><span>Edit</span>
@@ -383,7 +388,7 @@ require __DIR__ . '/../includes/header.php';
           </div>
           <div>
             <label for="res-add-phone">Mobile number</label>
-            <input id="res-add-phone" name="phone" placeholder="09XX-XXX-XXXX">
+            <input type="tel" inputmode="tel" data-ph-mobile id="res-add-phone" name="phone" maxlength="20" placeholder="+63 9XX XXX XXXX">
           </div>
         </div>
         <label for="res-add-address">Address / Purok</label>
@@ -431,7 +436,7 @@ require __DIR__ . '/../includes/header.php';
           </div>
           <div>
             <label for="res-edit-phone">Mobile number</label>
-            <input id="res-edit-phone" name="phone" placeholder="09XX-XXX-XXXX">
+            <input type="tel" inputmode="tel" data-ph-mobile id="res-edit-phone" name="phone" maxlength="20" placeholder="+63 9XX XXX XXXX">
           </div>
         </div>
         <label for="res-edit-address">Address / Purok</label>

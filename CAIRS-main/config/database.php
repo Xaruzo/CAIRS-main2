@@ -121,7 +121,7 @@ function ensureSchema(PDO $pdo): void
     try {
         $stmt = $pdo->query("SELECT v FROM settings WHERE k = 'schema_version' LIMIT 1");
         $ver = $stmt ? (string) $stmt->fetchColumn() : '';
-        if ($ver === '3') {
+        if ($ver === '4') {
             return;
         }
     } catch (Throwable $e) {
@@ -152,12 +152,28 @@ function ensureSchema(PDO $pdo): void
     try {
         $pdo->exec("UPDATE settings SET v = '9.0349' WHERE k = 'map_lat' AND v = '9.0211'");
         $pdo->exec("UPDATE settings SET v = '126.2105' WHERE k = 'map_lng' AND v = '126.2317'");
+        $pdo->exec("UPDATE settings SET v = '+63 912 345 6789' WHERE k = 'contact_phone' AND v = '0912-345-6789'");
+        $pdo->exec("UPDATE users SET phone = '+63 917 000 0001' WHERE phone = '0900-000-0001'");
+        $pdo->exec("UPDATE users SET phone = '+63 917 000 0002' WHERE phone = '0900-000-0002'");
+        $pdo->exec("UPDATE users SET phone = '+63 917 000 0003' WHERE phone = '0900-000-0003'");
+        $rows = $pdo->query("SELECT id, phone FROM users WHERE phone IS NOT NULL AND phone <> ''")->fetchAll();
+        $updPhone = $pdo->prepare('UPDATE users SET phone = ? WHERE id = ?');
+        foreach ($rows as $row) {
+            $compact = preg_replace('/[\s\-().]+/', '', (string) $row['phone']) ?? '';
+            if (preg_match('/^(?:\+?63|0)?(9\d{9}|89[5-8]\d{7})$/', $compact, $m)) {
+                $sub = $m[1];
+                $formatted = '+63 ' . substr($sub, 0, 3) . ' ' . substr($sub, 3, 3) . ' ' . substr($sub, 6, 4);
+                if ($formatted !== $row['phone']) {
+                    $updPhone->execute([$formatted, (int) $row['id']]);
+                }
+            }
+        }
     } catch (Throwable $e) {
     }
 
     ensureDemoAccounts($pdo);
     $stmt = $pdo->prepare('INSERT INTO settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)');
-    $stmt->execute(['schema_version', '3']);
+    $stmt->execute(['schema_version', '4']);
 }
 
 function splitSqlStatements(string $sql): array
@@ -220,9 +236,9 @@ function ensureDemoAccounts(PDO $pdo): void
             $stmt = $pdo->prepare(
                 'INSERT INTO users (full_name, email, password, role, phone, address, status) VALUES (?, ?, ?, ?, ?, ?, ?)'
             );
-            $stmt->execute(['System Admin', 'admin@cairs.local', password_hash('admin123', PASSWORD_BCRYPT), 'admin', '0900-000-0001', 'Barangay Victoria Hall, Tago, Surigao del Sur', 'active']);
-            $stmt->execute(['Vince Volunteer', 'volunteer@cairs.local', password_hash('volunteer123', PASSWORD_BCRYPT), 'volunteer', '0900-000-0002', 'Purok Pinya Outpost, Brgy. Victoria, Tago', 'active']);
-            $stmt->execute(['Rita Resident', 'resident@cairs.local', password_hash('resident123', PASSWORD_BCRYPT), 'resident', '0900-000-0003', 'Purok Pinya, Brgy. Victoria, Tago, Surigao del Sur', 'active']);
+            $stmt->execute(['System Admin', 'admin@cairs.local', password_hash('admin123', PASSWORD_BCRYPT), 'admin', '+63 917 000 0001', 'Barangay Victoria Hall, Tago, Surigao del Sur', 'active']);
+            $stmt->execute(['Vince Volunteer', 'volunteer@cairs.local', password_hash('volunteer123', PASSWORD_BCRYPT), 'volunteer', '+63 917 000 0002', 'Purok Pinya Outpost, Brgy. Victoria, Tago', 'active']);
+            $stmt->execute(['Rita Resident', 'resident@cairs.local', password_hash('resident123', PASSWORD_BCRYPT), 'resident', '+63 917 000 0003', 'Purok Pinya, Brgy. Victoria, Tago, Surigao del Sur', 'active']);
         }
     } catch (Throwable $e) {
         // Ignore if schema has not been imported yet

@@ -110,7 +110,7 @@ require __DIR__ . '/../includes/header.php';
         <dt>Reference</dt><dd><?= refNo($r['id']) ?></dd>
         <dt>Category</dt><dd><?= e($r['category']) ?></dd>
         <dt>Location</dt><dd><?= e($r['location']) ?></dd>
-        <dt>Resident</dt><dd><?= e($r['resident_name']) ?><?php if (!empty($r['resident_phone'])): ?> <a class="tel-link" href="tel:<?= e(preg_replace('/[^0-9+]/', '', (string) $r['resident_phone'])) ?>"><?= icon('phone', 14) ?> <?= e($r['resident_phone']) ?></a><?php endif; ?></dd>
+        <dt>Resident</dt><dd><?= e($r['resident_name']) ?><?php if (!empty($r['resident_phone'])): ?> <a class="tel-link" href="tel:<?= e(phTelHref((string) $r['resident_phone'])) ?>"><?= icon('phone', 14) ?> <?= e(fmtPhDisplay((string) $r['resident_phone'])) ?></a><?php endif; ?></dd>
         <dt>Filed</dt><dd><?= e(fmtDate($r['created_at'])) ?></dd>
       </dl>
       <h3 style="margin-top:20px">Description</h3>
