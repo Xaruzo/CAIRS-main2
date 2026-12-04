@@ -3378,9 +3378,10 @@ header('X-Content-Type-Options: nosniff');
     if (autoModal) openModal(autoModal);
   }
 
-  function skEl(cls) {
+  function skEl(cls, widthPct) {
     var d = document.createElement('div');
     if (cls) d.className = cls;
+    if (widthPct) d.style.width = widthPct;
     return d;
   }
 
@@ -3389,98 +3390,538 @@ header('X-Content-Type-Options: nosniff');
     var root = skEl('sk-page');
     root.setAttribute('aria-hidden', 'true');
 
-    var head = skEl('sk-head');
-    var copy = skEl('sk-head-copy');
-    copy.appendChild(skEl('sk-line sk-line-lg sk-shimmer'));
-    copy.appendChild(skEl('sk-line sk-line-md sk-shimmer'));
-    var actions = skEl('sk-head-actions');
-    actions.appendChild(skEl('sk-btn sk-shimmer'));
-    head.appendChild(copy);
-    head.appendChild(actions);
-    root.appendChild(head);
+    var mainEl = $('#main');
+    var mainW = mainEl ? mainEl.clientWidth : 0;
+    var isCompactDir = mainW > 0 ? mainW < 940 : window.innerWidth <= 1180;
 
-    if (/dispatch|analytics|report\.php|report_details|sos\.php/.test(p)) {
-      var twoMap = skEl('sk-two');
-      var leftMap = skEl('sk-card');
-      leftMap.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
-      leftMap.appendChild(skEl('sk-map-frame sk-shimmer'));
-      var rightForm = skEl('sk-card');
-      for (var rf = 0; rf < 5; rf++) {
-        rightForm.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
-        rightForm.appendChild(skEl('sk-input sk-shimmer'));
+    function addHead(btnCount) {
+      var head = skEl('sk-head');
+      var copy = skEl('sk-head-copy');
+      copy.appendChild(skEl('sk-line sk-line-lg sk-shimmer'));
+      copy.appendChild(skEl('sk-line sk-line-md sk-shimmer'));
+      head.appendChild(copy);
+      if (btnCount > 0) {
+        var actions = skEl('sk-head-actions');
+        for (var i = 0; i < btnCount; i++) {
+          actions.appendChild(skEl('sk-btn sk-shimmer'));
+        }
+        head.appendChild(actions);
       }
-      twoMap.appendChild(leftMap);
-      twoMap.appendChild(rightForm);
-      root.appendChild(twoMap);
-      return root;
+      root.appendChild(head);
     }
 
-    if (/settings\.php/.test(p)) {
-      var twoSet = skEl('sk-two is-settings');
-      var navCard = skEl('sk-card');
-      for (var ns = 0; ns < 5; ns++) navCard.appendChild(skEl('sk-line sk-shimmer'));
-      var bodyCard = skEl('sk-card');
-      bodyCard.appendChild(skEl('sk-line sk-line-md sk-shimmer'));
-      for (var bs = 0; bs < 4; bs++) {
-        bodyCard.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
-        bodyCard.appendChild(skEl('sk-input sk-shimmer'));
-      }
-      twoSet.appendChild(navCard);
-      twoSet.appendChild(bodyCard);
-      root.appendChild(twoSet);
-      return root;
+    function addWelcome() {
+      var w = skEl('sk-welcome');
+      var copy = skEl('sk-welcome-copy');
+      copy.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
+      copy.appendChild(skEl('sk-line sk-line-lg sk-shimmer'));
+      copy.appendChild(skEl('sk-line sk-line-md sk-shimmer'));
+      var side = skEl('sk-welcome-side');
+      side.appendChild(skEl('sk-btn is-sm sk-shimmer'));
+      side.appendChild(skEl('sk-btn is-wide sk-shimmer'));
+      w.appendChild(copy);
+      w.appendChild(side);
+      root.appendChild(w);
     }
 
-    if (/reports|residents|volunteers|assigned_reports|announcements|categories/.test(p)) {
-      var filters = skEl('sk-filters');
-      filters.appendChild(skEl('sk-input is-wide sk-shimmer'));
-      filters.appendChild(skEl('sk-input sk-shimmer'));
-      filters.appendChild(skEl('sk-input sk-shimmer'));
-      root.appendChild(filters);
+    function addStats(count, cols) {
+      var stats = skEl(cols === 3 ? 'sk-stats sk-stats-3' : 'sk-stats');
+      for (var s = 0; s < count; s++) {
+        var sc = skEl('sk-stat-card');
+        var top = skEl('sk-stat-top');
+        top.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
+        top.appendChild(skEl('sk-icon-box sk-shimmer'));
+        sc.appendChild(top);
+        sc.appendChild(skEl('sk-num sk-shimmer'));
+        sc.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
+        stats.appendChild(sc);
+      }
+      root.appendChild(stats);
+    }
+
+    function addFilters(opts) {
+      var f = skEl('sk-filters');
+      if (opts.wide) f.appendChild(skEl('sk-input is-wide sk-shimmer'));
+      for (var i = 0; i < (opts.selects || 0); i++) {
+        f.appendChild(skEl((opts.compact ? 'sk-input is-compact' : 'sk-input') + ' sk-shimmer'));
+      }
+      if (opts.btn) f.appendChild(skEl('sk-filters-btn sk-shimmer'));
+      if (opts.viewSwitch) {
+        var end = skEl('sk-filters-end');
+        end.appendChild(skEl('sk-line sk-line-xs sk-shimmer'));
+        if (!isCompactDir) end.appendChild(skEl('sk-view-switch sk-shimmer'));
+        f.appendChild(end);
+      }
+      root.appendChild(f);
+    }
+
+    function addDirectory(key, hasAvatar) {
+      var mode = 'table';
+      try {
+        var saved = localStorage.getItem('cairs_dir_view_' + key);
+        if (saved === 'grid' || saved === 'table') mode = saved;
+      } catch (_) {}
+
+      if (isCompactDir || mode === 'grid') {
+        var grid = skEl('sk-dir-grid');
+        for (var g = 0; g < 6; g++) {
+          var card = skEl('sk-dir-card');
+          var ch = skEl('sk-dir-card-head');
+          var left = skEl('sk-user');
+          if (hasAvatar) left.appendChild(skEl('sk-avatar sk-shimmer'));
+          var titleStack = skEl('sk-stack');
+          titleStack.style.gap = '6px';
+          titleStack.style.flex = '1';
+          titleStack.appendChild(skEl('sk-line sk-shimmer', '130px'));
+          titleStack.appendChild(skEl('sk-line sk-line-xs sk-shimmer'));
+          left.appendChild(titleStack);
+          ch.appendChild(left);
+          ch.appendChild(skEl('sk-badge sk-shimmer'));
+          card.appendChild(ch);
+
+          var meta = skEl('sk-dir-card-meta');
+          meta.appendChild(skEl('sk-line sk-line-xs sk-shimmer'));
+          meta.appendChild(skEl('sk-line sk-shimmer', '88%'));
+          meta.appendChild(skEl('sk-line sk-line-xs sk-shimmer'));
+          meta.appendChild(skEl('sk-line sk-shimmer', '74%'));
+          card.appendChild(meta);
+
+          var foot = skEl('sk-dir-card-foot');
+          foot.appendChild(skEl('sk-btn is-sm sk-shimmer'));
+          card.appendChild(foot);
+          grid.appendChild(card);
+        }
+        root.appendChild(grid);
+        return;
+      }
 
       var tCard = skEl('sk-card');
       var rows = skEl('sk-table-rows');
       for (var r = 0; r < 6; r++) {
-        var row = skEl('sk-table-row');
-        var uCell = skEl('sk-user');
-        uCell.appendChild(skEl('sk-avatar sk-shimmer'));
-        uCell.appendChild(skEl('sk-line sk-shimmer'));
-        row.appendChild(uCell);
-        row.appendChild(skEl('sk-line sk-shimmer'));
-        row.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
-        row.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
+        var row = skEl(hasAvatar ? 'sk-table-row' : 'sk-table-row is-report');
+        if (hasAvatar) {
+          var uCell = skEl('sk-user');
+          uCell.appendChild(skEl('sk-avatar sk-shimmer'));
+          uCell.appendChild(skEl('sk-line sk-shimmer'));
+          row.appendChild(uCell);
+          row.appendChild(skEl('sk-line sk-shimmer'));
+          row.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
+          row.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
+        } else {
+          row.appendChild(skEl('sk-line sk-line-xs sk-shimmer'));
+          row.appendChild(skEl('sk-line sk-shimmer'));
+          row.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
+          row.appendChild(skEl('sk-badge sk-shimmer'));
+          row.appendChild(skEl('sk-btn is-sm sk-shimmer'));
+        }
         rows.appendChild(row);
       }
       tCard.appendChild(rows);
       root.appendChild(tCard);
+    }
+
+    function addBarsCard(rowCount) {
+      var c = skEl('sk-card');
+      var ch = skEl('sk-card-head');
+      ch.appendChild(skEl('sk-line sk-line-md sk-shimmer', '170px'));
+      ch.appendChild(skEl('sk-line sk-line-xs sk-shimmer'));
+      c.appendChild(ch);
+      var bars = skEl('sk-bars');
+      var widths = ['78%', '56%', '66%', '42%', '34%'];
+      for (var i = 0; i < rowCount; i++) {
+        var br = skEl('sk-bar-row');
+        br.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
+        br.appendChild(skEl('sk-bar-track sk-shimmer', widths[i % widths.length]));
+        bars.appendChild(br);
+      }
+      c.appendChild(bars);
+      return c;
+    }
+
+    function addRecentReportsCard() {
+      var c = skEl('sk-card');
+      var ch = skEl('sk-card-head');
+      ch.appendChild(skEl('sk-line sk-line-md sk-shimmer', '170px'));
+      ch.appendChild(skEl('sk-line sk-line-xs sk-shimmer'));
+      c.appendChild(ch);
+      var mg = skEl('sk-mini-cards');
+      for (var i = 0; i < 4; i++) {
+        var mc = skEl('sk-mini-card');
+        var top = skEl('sk-card-head');
+        top.appendChild(skEl('sk-line sk-line-xs sk-shimmer'));
+        top.appendChild(skEl('sk-badge sk-shimmer'));
+        mc.appendChild(top);
+        mc.appendChild(skEl('sk-line sk-shimmer', '86%'));
+        mc.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
+        mc.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
+        mg.appendChild(mc);
+      }
+      c.appendChild(mg);
+      return c;
+    }
+
+    function addActivityCard(itemCount) {
+      var c = skEl('sk-card');
+      c.appendChild(skEl('sk-line sk-line-md sk-shimmer', '150px'));
+      for (var i = 0; i < itemCount; i++) {
+        var row = skEl('sk-stack');
+        row.style.gap = '6px';
+        row.appendChild(skEl('sk-line sk-shimmer', (84 - (i % 3) * 10) + '%'));
+        row.appendChild(skEl('sk-line sk-line-xs sk-shimmer'));
+        c.appendChild(row);
+      }
+      return c;
+    }
+
+    if (/dispatch\.php/.test(p)) {
+      addHead(2);
+      var dTwo = skEl('sk-two');
+      var dMap = skEl('sk-card');
+      dMap.appendChild(skEl('sk-line sk-line-md sk-shimmer', '210px'));
+      dMap.appendChild(skEl('sk-map-frame sk-shimmer'));
+      dTwo.appendChild(dMap);
+      var dForm = skEl('sk-card');
+      dForm.appendChild(skEl('sk-line sk-line-md sk-shimmer', '180px'));
+      dForm.appendChild(skEl('sk-input sk-shimmer'));
+      for (var df = 0; df < 4; df++) {
+        dForm.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
+        dForm.appendChild(skEl('sk-input sk-shimmer'));
+      }
+      dForm.appendChild(skEl('sk-btn is-full sk-shimmer'));
+      dTwo.appendChild(dForm);
+      root.appendChild(dTwo);
       return root;
     }
 
-    var stats = skEl('sk-stats');
-    for (var s = 0; s < 4; s++) {
-      var sc = skEl('sk-stat-card');
-      var top = skEl('sk-stat-top');
-      top.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
-      top.appendChild(skEl('sk-icon-box sk-shimmer'));
-      sc.appendChild(top);
-      sc.appendChild(skEl('sk-num sk-shimmer'));
-      sc.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
-      stats.appendChild(sc);
+    if (/analytics\.php/.test(p)) {
+      addHead(1);
+      addStats(3, 3);
+      var aTwo = skEl('sk-two is-even');
+      aTwo.appendChild(addBarsCard(4));
+      aTwo.appendChild(addBarsCard(4));
+      root.appendChild(aTwo);
+      var colCard = skEl('sk-card');
+      colCard.appendChild(skEl('sk-line sk-line-md sk-shimmer', '170px'));
+      var cols = skEl('sk-cols');
+      var colHeights = ['44%', '68%', '54%', '88%', '62%', '74%'];
+      for (var ci = 0; ci < 6; ci++) {
+        var bar = skEl('sk-col-bar sk-shimmer');
+        bar.style.height = colHeights[ci];
+        cols.appendChild(bar);
+      }
+      colCard.appendChild(cols);
+      root.appendChild(colCard);
+      var mapCard = skEl('sk-card');
+      mapCard.appendChild(skEl('sk-line sk-line-md sk-shimmer', '160px'));
+      mapCard.appendChild(skEl('sk-map-frame sk-shimmer'));
+      root.appendChild(mapCard);
+      return root;
     }
-    root.appendChild(stats);
 
-    var dashCard = skEl('sk-card');
-    var dRows = skEl('sk-table-rows');
-    for (var d = 0; d < 4; d++) {
-      var dRow = skEl('sk-table-row');
-      dRow.appendChild(skEl('sk-line sk-shimmer'));
-      dRow.appendChild(skEl('sk-line sk-shimmer'));
-      dRow.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
-      dRow.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
-      dRows.appendChild(dRow);
+    if (/settings\.php/.test(p)) {
+      var sh = skEl('sk-settings-hero');
+      var sCopy = skEl('sk-head-copy');
+      sCopy.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
+      sCopy.appendChild(skEl('sk-line sk-line-lg sk-shimmer'));
+      sCopy.appendChild(skEl('sk-line sk-line-md sk-shimmer'));
+      sh.appendChild(sCopy);
+      var sNav = skEl('sk-settings-nav');
+      for (var sn = 0; sn < 6; sn++) {
+        sNav.appendChild(skEl('sk-nav-chip sk-shimmer'));
+      }
+      sh.appendChild(sNav);
+      root.appendChild(sh);
+      addStats(3, 3);
+      var appCard = skEl('sk-card');
+      appCard.appendChild(skEl('sk-line sk-line-md sk-shimmer', '200px'));
+      var tGrid = skEl('sk-theme-grid');
+      tGrid.appendChild(skEl('sk-theme-card sk-shimmer'));
+      tGrid.appendChild(skEl('sk-theme-card sk-shimmer'));
+      appCard.appendChild(tGrid);
+      root.appendChild(appCard);
+      var siteCard = skEl('sk-card');
+      siteCard.appendChild(skEl('sk-line sk-line-md sk-shimmer', '190px'));
+      for (var si = 0; si < 3; si++) {
+        siteCard.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
+        siteCard.appendChild(skEl('sk-input sk-shimmer'));
+      }
+      root.appendChild(siteCard);
+      return root;
     }
-    dashCard.appendChild(dRows);
-    root.appendChild(dashCard);
+
+    if (/categories\.php/.test(p)) {
+      addHead(0);
+      addStats(4, 4);
+      addFilters({ wide: true, selects: 1, btn: true });
+      var cTwo = skEl('sk-two');
+      var cLeft = skEl('sk-stack');
+      cLeft.appendChild(skEl('sk-line sk-line-md sk-shimmer', '180px'));
+      var cGrid = skEl('sk-cat-grid');
+      for (var cg = 0; cg < 4; cg++) {
+        var cc = skEl('sk-cat-card');
+        var ch = skEl('sk-card-head');
+        var ct = skEl('sk-user');
+        ct.appendChild(skEl('sk-icon-box sk-shimmer'));
+        ct.appendChild(skEl('sk-line sk-shimmer', '120px'));
+        ch.appendChild(ct);
+        ch.appendChild(skEl('sk-badge sk-shimmer'));
+        cc.appendChild(ch);
+        cc.appendChild(skEl('sk-bar-track sk-shimmer'));
+        var cf = skEl('sk-card-head');
+        cf.appendChild(skEl('sk-btn is-sm sk-shimmer'));
+        cf.appendChild(skEl('sk-btn is-sm sk-shimmer'));
+        cc.appendChild(cf);
+        cGrid.appendChild(cc);
+      }
+      cLeft.appendChild(cGrid);
+      cTwo.appendChild(cLeft);
+      var cForm = skEl('sk-card');
+      cForm.appendChild(skEl('sk-line sk-line-md sk-shimmer', '160px'));
+      cForm.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
+      cForm.appendChild(skEl('sk-input sk-shimmer'));
+      cForm.appendChild(skEl('sk-btn is-full sk-shimmer'));
+      cForm.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
+      cForm.appendChild(skEl('sk-line sk-shimmer', '90%'));
+      cForm.appendChild(skEl('sk-line sk-shimmer', '80%'));
+      cTwo.appendChild(cForm);
+      root.appendChild(cTwo);
+      return root;
+    }
+
+    if (/announcements\.php/.test(p)) {
+      addHead(0);
+      addStats(4, 4);
+      addFilters({ wide: true, selects: 2, btn: true });
+      var annTwo = skEl('sk-two');
+      var annLeft = skEl('sk-ann-list');
+      annLeft.appendChild(skEl('sk-line sk-line-md sk-shimmer', '150px'));
+      for (var ai = 0; ai < 3; ai++) {
+        var ac = skEl('sk-ann-card');
+        ac.appendChild(skEl('sk-icon-box sk-shimmer'));
+        var acCopy = skEl('sk-ann-copy');
+        var acTop = skEl('sk-card-head');
+        acTop.appendChild(skEl('sk-line sk-shimmer', '55%'));
+        acTop.appendChild(skEl('sk-badge sk-shimmer'));
+        acCopy.appendChild(acTop);
+        acCopy.appendChild(skEl('sk-line sk-shimmer', '92%'));
+        acCopy.appendChild(skEl('sk-line sk-shimmer', '74%'));
+        acCopy.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
+        ac.appendChild(acCopy);
+        annLeft.appendChild(ac);
+      }
+      annTwo.appendChild(annLeft);
+      var annForm = skEl('sk-card');
+      annForm.appendChild(skEl('sk-line sk-line-md sk-shimmer', '180px'));
+      for (var af = 0; af < 2; af++) {
+        annForm.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
+        annForm.appendChild(skEl('sk-input sk-shimmer'));
+      }
+      annForm.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
+      annForm.appendChild(skEl('sk-textarea sk-shimmer'));
+      annForm.appendChild(skEl('sk-btn is-full sk-shimmer'));
+      annTwo.appendChild(annForm);
+      root.appendChild(annTwo);
+      return root;
+    }
+
+    if (/residents\.php/.test(p)) {
+      addHead(2);
+      addStats(4, 4);
+      addFilters({ wide: true, selects: 2, btn: true, viewSwitch: true });
+      addDirectory('residents', true);
+      return root;
+    }
+
+    if (/volunteers\.php/.test(p)) {
+      addHead(3);
+      addStats(4, 4);
+      addFilters({ wide: true, selects: 2, btn: true, viewSwitch: true });
+      addDirectory('volunteers', true);
+      return root;
+    }
+
+    if (/my_reports\.php/.test(p)) {
+      addHead(1);
+      addFilters({ selects: 1, compact: true, viewSwitch: true });
+      addDirectory('my_reports', false);
+      return root;
+    }
+
+    if (/assigned_reports\.php/.test(p)) {
+      addHead(0);
+      addFilters({ selects: 1, compact: true, viewSwitch: true });
+      addDirectory('assigned_reports', false);
+      return root;
+    }
+
+    if (/reports\.php/.test(p)) {
+      addHead(2);
+      var qTabs = skEl('sk-queue-tabs');
+      qTabs.appendChild(skEl('sk-pill sk-shimmer'));
+      qTabs.appendChild(skEl('sk-pill sk-shimmer'));
+      qTabs.appendChild(skEl('sk-pill sk-shimmer'));
+      root.appendChild(qTabs);
+      addFilters({ wide: true, selects: 2, btn: true, viewSwitch: true });
+      addDirectory('reports', false);
+      return root;
+    }
+
+    if (/report\.php/.test(p)) {
+      addHead(1);
+      var rCard = skEl('sk-card');
+      var rGrid = skEl('sk-report-form-grid');
+      var rLeft = skEl('sk-form-col');
+      for (var rf = 0; rf < 3; rf++) {
+        rLeft.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
+        rLeft.appendChild(skEl('sk-input sk-shimmer'));
+      }
+      rLeft.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
+      rLeft.appendChild(skEl('sk-textarea sk-shimmer'));
+      var rRight = skEl('sk-form-col');
+      rRight.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
+      rRight.appendChild(skEl('sk-map-frame sk-shimmer'));
+      rRight.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
+      rRight.appendChild(skEl('sk-input sk-shimmer'));
+      rGrid.appendChild(rLeft);
+      rGrid.appendChild(rRight);
+      rCard.appendChild(rGrid);
+      var rAct = skEl('sk-form-actions');
+      rAct.appendChild(skEl('sk-btn is-sm sk-shimmer'));
+      rAct.appendChild(skEl('sk-btn sk-shimmer'));
+      rCard.appendChild(rAct);
+      root.appendChild(rCard);
+      return root;
+    }
+
+    if (/sos\.php/.test(p)) {
+      var sHero = skEl('sk-sos-hero');
+      sHero.appendChild(skEl('sk-sos-circle sk-shimmer'));
+      var sCopy = skEl('sk-head-copy');
+      sCopy.appendChild(skEl('sk-line sk-line-lg sk-shimmer'));
+      sCopy.appendChild(skEl('sk-line sk-line-md sk-shimmer'));
+      sCopy.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
+      sHero.appendChild(sCopy);
+      root.appendChild(sHero);
+
+      var sGrid = skEl('sk-sos-grid');
+      for (var sg = 0; sg < 6; sg++) {
+        var tile = skEl('sk-sos-tile');
+        tile.appendChild(skEl('sk-icon-box sk-shimmer'));
+        tile.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
+        sGrid.appendChild(tile);
+      }
+      root.appendChild(sGrid);
+
+      var hotCard = skEl('sk-card');
+      hotCard.appendChild(skEl('sk-line sk-line-md sk-shimmer', '210px'));
+      var hList = skEl('sk-hotlines');
+      for (var hl = 0; hl < 4; hl++) hList.appendChild(skEl('sk-hotline sk-shimmer'));
+      hotCard.appendChild(hList);
+      root.appendChild(hotCard);
+      return root;
+    }
+
+    if (/report_details\.php/.test(p)) {
+      addHead(2);
+      var rdTwo = skEl('sk-two');
+      var rdLeft = skEl('sk-stack');
+      var infoCard = skEl('sk-card');
+      for (var dl = 0; dl < 5; dl++) {
+        var dlRow = skEl('sk-dl-row');
+        dlRow.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
+        dlRow.appendChild(skEl('sk-line sk-shimmer', '70%'));
+        infoCard.appendChild(dlRow);
+      }
+      infoCard.appendChild(skEl('sk-line sk-line-md sk-shimmer', '130px'));
+      infoCard.appendChild(skEl('sk-line sk-shimmer', '95%'));
+      infoCard.appendChild(skEl('sk-line sk-shimmer', '78%'));
+      infoCard.appendChild(skEl('sk-map-frame sk-shimmer'));
+      rdLeft.appendChild(infoCard);
+
+      if (!/resident\//.test(p)) {
+        rdLeft.appendChild(addActivityCard(3));
+      }
+      rdTwo.appendChild(rdLeft);
+
+      if (/resident\//.test(p)) {
+        rdTwo.appendChild(addActivityCard(4));
+      } else {
+        var manageCard = skEl('sk-card');
+        manageCard.appendChild(skEl('sk-line sk-line-md sk-shimmer', '140px'));
+        for (var mf = 0; mf < 3; mf++) {
+          manageCard.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
+          manageCard.appendChild(skEl('sk-input sk-shimmer'));
+        }
+        manageCard.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
+        manageCard.appendChild(skEl('sk-textarea sk-shimmer'));
+        manageCard.appendChild(skEl('sk-btn sk-shimmer'));
+        rdTwo.appendChild(manageCard);
+      }
+      root.appendChild(rdTwo);
+      return root;
+    }
+
+    addWelcome();
+
+    if (/\/admin\//.test(p)) {
+      addStats(6, 3);
+      var chTwo = skEl('sk-two is-even');
+      var donutCard = skEl('sk-card');
+      donutCard.appendChild(skEl('sk-line sk-line-md sk-shimmer', '150px'));
+      var dw = skEl('sk-donut-wrap');
+      dw.appendChild(skEl('sk-donut sk-shimmer'));
+      var leg = skEl('sk-stack');
+      leg.style.flex = '1';
+      leg.style.gap = '10px';
+      for (var lg = 0; lg < 4; lg++) leg.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
+      dw.appendChild(leg);
+      donutCard.appendChild(dw);
+      chTwo.appendChild(donutCard);
+      chTwo.appendChild(addBarsCard(3));
+      root.appendChild(chTwo);
+
+      var midTwo = skEl('sk-two');
+      midTwo.appendChild(addRecentReportsCard());
+      midTwo.appendChild(addActivityCard(5));
+      root.appendChild(midTwo);
+
+      var waitCard = skEl('sk-card');
+      waitCard.appendChild(skEl('sk-line sk-line-md sk-shimmer', '220px'));
+      var wRows = skEl('sk-table-rows');
+      for (var wi = 0; wi < 4; wi++) {
+        var wRow = skEl('sk-table-row is-report');
+        wRow.appendChild(skEl('sk-line sk-line-xs sk-shimmer'));
+        wRow.appendChild(skEl('sk-line sk-shimmer'));
+        wRow.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
+        wRow.appendChild(skEl('sk-line sk-line-sm sk-shimmer'));
+        wRow.appendChild(skEl('sk-btn is-sm sk-shimmer'));
+        wRows.appendChild(wRow);
+      }
+      waitCard.appendChild(wRows);
+      root.appendChild(waitCard);
+      return root;
+    }
+
+    if (/\/volunteer\//.test(p)) {
+      addStats(3, 3);
+      var vTwo = skEl('sk-two');
+      vTwo.appendChild(addRecentReportsCard());
+      vTwo.appendChild(addActivityCard(5));
+      root.appendChild(vTwo);
+      return root;
+    }
+
+    addStats(4, 4);
+    var resTwo = skEl('sk-two');
+    resTwo.appendChild(addRecentReportsCard());
+    resTwo.appendChild(addActivityCard(5));
+    root.appendChild(resTwo);
+    var hotDash = skEl('sk-card');
+    hotDash.appendChild(skEl('sk-line sk-line-md sk-shimmer', '180px'));
+    var hdList = skEl('sk-hotlines');
+    for (var hd = 0; hd < 4; hd++) hdList.appendChild(skEl('sk-hotline sk-shimmer'));
+    hotDash.appendChild(hdList);
+    root.appendChild(hotDash);
     return root;
   }
 
