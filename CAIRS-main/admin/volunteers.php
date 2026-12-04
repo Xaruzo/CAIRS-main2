@@ -416,7 +416,10 @@ require __DIR__ . '/../includes/header.php';
           </div>
           <div>
             <label for="phone">Mobile number</label>
-            <input type="tel" inputmode="tel" data-ph-mobile id="phone" name="phone" maxlength="20" placeholder="+63 9XX XXX XXXX" value="<?= e(fmtPhDisplay($old['phone'])) ?>">
+            <div class="ph-phone-wrap">
+              <span class="ph-phone-prefix" aria-hidden="true">+63</span>
+              <input type="tel" inputmode="tel" data-ph-mobile id="phone" name="phone" maxlength="18" placeholder="9XX XXX XXXX" value="<?= e(fmtPhLocal($old['phone'])) ?>">
+            </div>
           </div>
         </div>
         <label for="address">Assigned area / station</label>
@@ -464,7 +467,10 @@ require __DIR__ . '/../includes/header.php';
           </div>
           <div>
             <label for="vol-edit-phone">Mobile number</label>
-            <input type="tel" inputmode="tel" data-ph-mobile id="vol-edit-phone" name="phone" maxlength="20" placeholder="+63 9XX XXX XXXX">
+            <div class="ph-phone-wrap">
+              <span class="ph-phone-prefix" aria-hidden="true">+63</span>
+              <input type="tel" inputmode="tel" data-ph-mobile id="vol-edit-phone" name="phone" maxlength="18" placeholder="9XX XXX XXXX">
+            </div>
           </div>
         </div>
         <label for="vol-edit-address">Assigned area / station</label>

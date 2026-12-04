@@ -39,15 +39,23 @@ header('X-Content-Type-Options: nosniff');
     return '+63 ' + sub.slice(0, 3) + ' ' + sub.slice(3, 6) + ' ' + sub.slice(6, 10);
   }
 
-  function formatPhMobileTyping(raw) {
+  function formatPhLocalSubscriber(raw) {
+    var s = String(raw || '').trim();
+    if (!s || /[a-zA-Z]/.test(s)) return s;
+    var compact = s.replace(/[\s\-().]+/g, '');
+    var m = compact.match(/^(?:\+?63|0)?(9\d{9}|89[5-8]\d{7})$/);
+    if (!m) return s;
+    var sub = m[1];
+    return sub.slice(0, 3) + ' ' + sub.slice(3, 6) + ' ' + sub.slice(6, 10);
+  }
+
+  function formatPhLocalSubscriberTyping(raw) {
     var s = String(raw || '');
     if (!s || /[a-zA-Z]/.test(s)) return s;
     var compact = s.replace(/[\s\-().]+/g, '');
     var rest = '';
-    if (/^\+63/.test(compact)) {
-      rest = compact.slice(3);
-    } else if (/^63/.test(compact) && compact.length >= 3) {
-      rest = compact.slice(2);
+    if (/^(?:\+?63)(?:9|89)/.test(compact)) {
+      rest = compact.replace(/^\+?63/, '');
     } else if (/^0(?:9|89)/.test(compact)) {
       rest = compact.slice(1);
     } else if (/^(?:9|89)/.test(compact)) {
@@ -56,8 +64,8 @@ header('X-Content-Type-Options: nosniff');
       return s;
     }
     rest = rest.replace(/\D/g, '').slice(0, 10);
-    if (!rest) return s.charAt(0) === '+' ? '+63 ' : s;
-    var out = '+63 ' + rest.slice(0, 3);
+    if (!rest) return '';
+    var out = rest.slice(0, 3);
     if (rest.length > 3) out += ' ' + rest.slice(3, 6);
     if (rest.length > 6) out += ' ' + rest.slice(6, 10);
     return out;
@@ -85,16 +93,22 @@ header('X-Content-Type-Options: nosniff');
     $all('[data-ph-mobile]', root).forEach(function (inp) {
       if (inp.dataset.phBound === '1') return;
       inp.dataset.phBound = '1';
-      if (inp.value) inp.value = formatPhMobile(inp.value);
+      if (inp.value) inp.value = formatPhLocalSubscriber(inp.value);
+      var wrap = inp.closest ? inp.closest('.ph-phone-wrap') : null;
+      var prefix = wrap ? wrap.querySelector('.ph-phone-prefix') : null;
+      if (prefix && prefix.dataset.phFocusBound !== '1') {
+        prefix.dataset.phFocusBound = '1';
+        prefix.addEventListener('click', function () { inp.focus(); });
+      }
       inp.addEventListener('input', function (ev) {
         if (ev && ev.inputType && ev.inputType.indexOf('delete') === 0) return;
         var atEnd = inp.selectionStart === inp.value.length && inp.selectionEnd === inp.value.length;
         if (!atEnd) return;
-        var next = formatPhMobileTyping(inp.value);
+        var next = formatPhLocalSubscriberTyping(inp.value);
         if (next !== inp.value) inp.value = next;
       });
       inp.addEventListener('blur', function () {
-        var next = formatPhMobile(inp.value);
+        var next = formatPhLocalSubscriber(inp.value);
         if (next !== inp.value) {
           inp.value = next;
           inp.dispatchEvent(new Event('input', { bubbles: true }));
@@ -104,7 +118,7 @@ header('X-Content-Type-Options: nosniff');
         inp.form.dataset.phFormBound = '1';
         inp.form.addEventListener('submit', function () {
           $all('[data-ph-mobile]', inp.form).forEach(function (f) {
-            f.value = formatPhMobile(f.value);
+            f.value = formatPhLocalSubscriber(f.value);
           });
         });
       }
@@ -5304,7 +5318,7 @@ header('X-Content-Type-Options: nosniff');
         .then(function (d) {
           if (!d) return;
           if (nameInput) nameInput.value = d.full_name || '';
-          if (phoneInput) phoneInput.value = formatPhMobile(d.phone || '');
+          if (phoneInput) phoneInput.value = formatPhLocalSubscriber(d.phone || '');
           if (addrInput) addrInput.value = d.address || '';
           avatarState.avatar_type = d.avatar_type === 'image' ? 'image' : 'badge';
           avatarState.avatar_style = d.avatar_style || 'initials';
@@ -5332,8 +5346,9 @@ header('X-Content-Type-Options: nosniff');
         saveBtn.disabled = true;
         saveBtn.classList.add('is-loading');
       }
-      var formattedPhone = phoneInput ? formatPhMobile(phoneInput.value) : '';
-      if (phoneInput && formattedPhone !== phoneInput.value) phoneInput.value = formattedPhone;
+      var localPhone = phoneInput ? formatPhLocalSubscriber(phoneInput.value) : '';
+      if (phoneInput && localPhone !== phoneInput.value) phoneInput.value = localPhone;
+      var formattedPhone = formatPhMobile(localPhone);
       var payload = {
         full_name: nameInput ? nameInput.value : '',
         phone: formattedPhone,
@@ -5481,7 +5496,7 @@ header('X-Content-Type-Options: nosniff');
           if (idEl) idEl.value = btn.getAttribute('data-id') || '';
           if (nameEl) nameEl.value = btn.getAttribute('data-name') || '';
           if (emailEl) emailEl.value = btn.getAttribute('data-email') || '';
-          if (phoneEl) phoneEl.value = formatPhMobile(btn.getAttribute('data-phone') || '');
+          if (phoneEl) phoneEl.value = formatPhLocalSubscriber(btn.getAttribute('data-phone') || '');
           if (addrEl) addrEl.value = btn.getAttribute('data-address') || '';
           if (pwEl) pwEl.value = '';
           if (roleEl) {
@@ -5520,7 +5535,7 @@ header('X-Content-Type-Options: nosniff');
           if (idEl) idEl.value = btn.getAttribute('data-id') || '';
           if (nameEl) nameEl.value = btn.getAttribute('data-name') || '';
           if (emailEl) emailEl.value = btn.getAttribute('data-email') || '';
-          if (phoneEl) phoneEl.value = formatPhMobile(btn.getAttribute('data-phone') || '');
+          if (phoneEl) phoneEl.value = formatPhLocalSubscriber(btn.getAttribute('data-phone') || '');
           if (addrEl) addrEl.value = btn.getAttribute('data-address') || '';
           if (pwEl) pwEl.value = '';
           if (roleEl) {

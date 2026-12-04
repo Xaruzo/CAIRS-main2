@@ -205,9 +205,9 @@
                 <div class="form-row pm-fields-row">
                   <div>
                     <label class="pm-lbl" for="pm-phone"><?= icon('phone', 14) ?><span>Mobile Number</span></label>
-                    <div class="pm-input-ic">
-                      <?= icon('phone', 16) ?>
-                      <input type="tel" inputmode="tel" data-ph-mobile id="pm-phone" name="phone" maxlength="20" placeholder="+63 9XX XXX XXXX" value="<?= e(fmtPhDisplay($userProfile['phone'] ?? '')) ?>">
+                    <div class="ph-phone-wrap">
+                      <span class="ph-phone-prefix" aria-hidden="true"><?= icon('phone', 15) ?><span>+63</span></span>
+                      <input type="tel" inputmode="tel" data-ph-mobile id="pm-phone" name="phone" maxlength="18" placeholder="9XX XXX XXXX" value="<?= e(fmtPhLocal($userProfile['phone'] ?? '')) ?>">
                     </div>
                   </div>
                   <div>

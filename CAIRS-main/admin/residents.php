@@ -388,7 +388,10 @@ require __DIR__ . '/../includes/header.php';
           </div>
           <div>
             <label for="res-add-phone">Mobile number</label>
-            <input type="tel" inputmode="tel" data-ph-mobile id="res-add-phone" name="phone" maxlength="20" placeholder="+63 9XX XXX XXXX">
+            <div class="ph-phone-wrap">
+              <span class="ph-phone-prefix" aria-hidden="true">+63</span>
+              <input type="tel" inputmode="tel" data-ph-mobile id="res-add-phone" name="phone" maxlength="18" placeholder="9XX XXX XXXX">
+            </div>
           </div>
         </div>
         <label for="res-add-address">Address / Purok</label>
@@ -436,7 +439,10 @@ require __DIR__ . '/../includes/header.php';
           </div>
           <div>
             <label for="res-edit-phone">Mobile number</label>
-            <input type="tel" inputmode="tel" data-ph-mobile id="res-edit-phone" name="phone" maxlength="20" placeholder="+63 9XX XXX XXXX">
+            <div class="ph-phone-wrap">
+              <span class="ph-phone-prefix" aria-hidden="true">+63</span>
+              <input type="tel" inputmode="tel" data-ph-mobile id="res-edit-phone" name="phone" maxlength="18" placeholder="9XX XXX XXXX">
+            </div>
           </div>
         </div>
         <label for="res-edit-address">Address / Purok</label>

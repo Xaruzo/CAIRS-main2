@@ -128,9 +128,9 @@ require __DIR__ . '/includes/header.php';
               </div>
               <div class="auth-field">
                 <div class="auth-label-row"><label for="phone">Mobile number</label><span class="auth-opt">Optional</span></div>
-                <div class="pm-input-ic">
-                  <?= icon('phone', 16) ?>
-                  <input type="tel" inputmode="tel" data-ph-mobile id="phone" name="phone" maxlength="20" placeholder="+63 9XX XXX XXXX" autocomplete="tel" value="<?= e(fmtPhDisplay($old['phone'])) ?>">
+                <div class="ph-phone-wrap">
+                  <span class="ph-phone-prefix" aria-hidden="true"><?= icon('phone', 15) ?><span>+63</span></span>
+                  <input type="tel" inputmode="tel" data-ph-mobile id="phone" name="phone" maxlength="18" placeholder="9XX XXX XXXX" autocomplete="tel" value="<?= e(fmtPhLocal($old['phone'])) ?>">
                 </div>
               </div>
             </div>

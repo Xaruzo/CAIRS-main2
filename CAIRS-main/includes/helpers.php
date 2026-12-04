@@ -115,6 +115,19 @@ function fmtPhDisplay(?string $raw): string
     return $s;
 }
 
+function fmtPhLocal(?string $raw): string
+{
+    $s = trim((string) ($raw ?? ''));
+    if ($s === '') {
+        return '';
+    }
+    $mob = parsePhMobile($s);
+    if ($mob['ok'] && $mob['value'] !== '') {
+        return substr($mob['value'], 4);
+    }
+    return $s;
+}
+
 function phTelHref(?string $raw): string
 {
     $s = trim((string) ($raw ?? ''));
