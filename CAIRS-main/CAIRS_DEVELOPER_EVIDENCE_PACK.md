@@ -115,18 +115,14 @@ Verify these 8 specific scenarios on your running local PHP + MySQL stack and fi
 7. **Actual Third-Party Integrations:**
    - **Leaflet 1.9.4** (CDN via `cdnjs.cloudflare.com`) + **OpenStreetMap** tile server + **Nominatim** address search/reverse-geocoding API
    - **Google Fonts** (`Plus Jakarta Sans`) and outbound **Google Maps** external link (`https://www.google.com/maps?q=lat,lng`)
-   - **Semaphore SMS API v4** (`https://api.semaphore.co/api/v4/messages` via PHP `cURL` — optional)
 8. **Operational Conditions & Incomplete/External-Dependent Features:**
    - Browser Geolocation ("Use my current location" and live GPS on SOS) requires **`localhost` or HTTPS**; on plain HTTP LAN IPs, SOS falls back to the resident's saved home address.
    - Incident map & address search require internet access to load Leaflet/OpenStreetMap/Nominatim tiles.
    - `assets/uploads/` must be writable by Apache/PHP for incident photo and avatar image uploads.
-   - Optional SMS alerts depend on an external paid Semaphore API key (disabled by default).
 9. **Source-to-Thesis Sync Confirmation:** Confirm prior to final binding that your deployed PHP/MySQL folder matches the exact git commit referenced in the thesis manuscript.
 
 ---
 
 ## 6. SMS Clarification (Confirmed)
 
-- **Does optional Semaphore integration remain in the PHP source?** **Yes** (`sendSms()` and `notify()` in `includes/helpers.php`, and the Semaphore configuration card in `admin/settings.php`).
-- **Is it disabled by default?** **Yes** (`sms_enabled = '0'`, `sms_api_key = ''`, and `sms_sender = ''` in `database/cairs.sql`).
-- **Is any SMS-related feature incomplete or unavailable?** Without an active Semaphore API key (or `SEMAPHORE_API_KEY` env var), PHP `cURL`, and outbound HTTPS, SMS delivery is inactive (`"No API key saved in Settings."`); additionally, `notify()` only attempts SMS for `resident` and `volunteer` recipients who have a phone number stored (Admin SMS is only invoked manually via "Send test SMS"). Per checklist instructions, no SMS delivery test evidence is included in the thesis evaluation.
+- **Does optional Semaphore integration remain in the PHP source?** **No** — Semaphore SMS configuration and `sendSms()` were removed from the codebase so all notifications are handled in-app without any paid external API key.

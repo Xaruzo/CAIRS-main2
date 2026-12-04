@@ -425,7 +425,7 @@ require __DIR__ . '/../includes/header.php';
       </div>
       <div class="modal-foot">
         <button type="button" class="btn ghost" data-modal-close>Cancel</button>
-        <button class="btn" type="submit"><?= icon('plus', 16) ?> Create volunteer account</button>
+        <button class="btn" type="submit">Add Volunteer</button>
       </div>
     </form>
   </div>

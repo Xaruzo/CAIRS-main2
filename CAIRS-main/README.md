@@ -7,7 +7,7 @@ emergency **SOS**, admins assign volunteers and track progress, and everyone get
 - **Resident** - report an incident, send an SOS, follow progress, notifications, profile.
 - **Volunteer** - sees assigned reports, posts updates, marks them resolved.
 - **Admin** - dashboard with live SOS board, reports (filter, CSV export, print), residents, volunteers,
-  announcements, categories, analytics + incident map, settings (hotlines, SMS, map center).
+  announcements, categories, analytics + incident map, settings (hotlines, map center, theme, admin security).
 
 ## Setup (Laragon or XAMPP)
 1. Install [Laragon](https://laragon.org) or XAMPP (PHP 8+, MySQL/MariaDB). Start Apache and MySQL.
@@ -31,5 +31,4 @@ Change these before using the system for real.
 - The SOS page and "Use my current location" need GPS permission. Browsers only allow that on
   `localhost` or HTTPS; on plain `http://192.168.x.x` it falls back to the resident's home address.
 - `assets/uploads/` must be writable by the web server. Uploaded photos are not committed to git.
-- SMS alerts are optional (Semaphore API key, set in Admin > Settings).
 - Five wrong logins from the same email or IP lock logging in for 10 minutes.
