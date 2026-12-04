@@ -118,13 +118,20 @@ require __DIR__ . '/../includes/header.php';
 <div class="card">
   <div class="card-head"><h2>Waiting for review (oldest first)</h2></div>
   <?php if (!$pending): ?><p class="empty">All caught up. No pending reports.</p><?php else: ?>
-  <div class="tablewrap"><table>
-    <tr><th>Ref</th><th>Title</th><th>Category</th><th>Resident</th><th>Filed</th><th class="act"></th></tr>
+  <div class="tablewrap has-mobile-cards"><table class="mobile-cards dash-review-table">
+    <thead><tr><th>Ref</th><th>Title</th><th>Category</th><th>Resident</th><th>Filed</th><th class="act"></th></tr></thead>
+    <tbody>
     <?php foreach ($pending as $r): ?>
-    <tr><td><?= refNo($r['id']) ?></td><td><?= e($r['title']) ?><?php if (isOverdue($r)): ?> <span class="badge overdue">Overdue</span><?php endif; ?></td><td><?= e($r['category']) ?></td>
-        <td><?= e($r['resident_name']) ?></td><td><?= e(fmtDate($r['created_at'])) ?></td>
-        <td class="act"><a class="btn small" href="report_details.php?id=<?= (int) $r['id'] ?>">Review</a></td></tr>
+    <tr>
+      <td data-label="Ref"><?= refNo($r['id']) ?></td>
+      <td data-label="Title"><span class="dash-review-title"><?= e($r['title']) ?><?php if (isOverdue($r)): ?> <span class="badge overdue">Overdue</span><?php endif; ?></span></td>
+      <td data-label="Category"><?= e($r['category']) ?></td>
+      <td data-label="Resident"><?= e($r['resident_name']) ?></td>
+      <td data-label="Filed"><?= e(fmtDate($r['created_at'])) ?></td>
+      <td class="act"><a class="btn small" href="report_details.php?id=<?= (int) $r['id'] ?>">Review</a></td>
+    </tr>
     <?php endforeach; ?>
+    </tbody>
   </table></div>
   <?php endif; ?>
 </div>
