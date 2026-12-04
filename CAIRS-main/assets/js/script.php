@@ -149,7 +149,7 @@ header('X-Content-Type-Options: nosniff');
   var THEME_KEY = 'cairs_theme';
 
   function normalizeThemeMode(raw) {
-    return raw === 'dark' ? 'dark' : 'light';
+    return raw === 'dark' ? 'dark' : raw === 'system' ? 'system' : 'light';
   }
 
   function getStoredThemeMode() {
@@ -161,6 +161,9 @@ header('X-Content-Type-Options: nosniff');
   }
 
   function resolveTheme(mode) {
+    if (mode === 'system') {
+      return (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+    }
     return mode === 'dark' ? 'dark' : 'light';
   }
 
@@ -179,17 +182,20 @@ header('X-Content-Type-Options: nosniff');
 
     $all('[data-theme-set]').forEach(function (btn) {
       var btnMode = btn.getAttribute('data-theme-set');
-      var on = btnMode === mode;
+      var inSideSwitch = !!(btn.closest && btn.closest('.sp-theme-switch'));
+      var on = inSideSwitch ? (btnMode === resolved) : (btnMode === mode);
       btn.classList.toggle('is-active', on);
       btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
 
-    var statusText = isDark ? 'Dark Mode' : 'Light Mode';
+    var statusText = mode === 'system'
+      ? ('System (' + (isDark ? 'Dark' : 'Light') + ')')
+      : (isDark ? 'Dark Mode' : 'Light Mode');
     $all('[data-theme-status]').forEach(function (el) {
       el.textContent = statusText;
     });
 
-    var noteText = 'Active palette: ' + (isDark ? 'Dark' : 'Light');
+    var noteText = 'Active palette: ' + (isDark ? 'Dark' : 'Light') + (mode === 'system' ? ' (System)' : '');
     $all('[data-theme-resolved-note]').forEach(function (el) {
       el.textContent = noteText;
     });
@@ -244,6 +250,15 @@ header('X-Content-Type-Options: nosniff');
         applyTheme(flipped);
       }
     });
+
+    if (window.matchMedia) {
+      var mq = window.matchMedia('(prefers-color-scheme: dark)');
+      var onSysChange = function () {
+        if (getStoredThemeMode() === 'system') applyTheme('system');
+      };
+      if (mq.addEventListener) mq.addEventListener('change', onSysChange);
+      else if (mq.addListener) mq.addListener(onSysChange);
+    }
 
     window.addEventListener('storage', function (e) {
       if (e.key === THEME_KEY) {
