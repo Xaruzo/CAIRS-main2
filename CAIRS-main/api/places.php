@@ -62,7 +62,7 @@ try {
         $uRows = pdo()->query(
             "SELECT DISTINCT address
              FROM users
-             WHERE deleted_at IS NULL AND address IS NOT NULL AND TRIM(address) <> ''
+             WHERE status <> 'deleted' AND address IS NOT NULL AND TRIM(address) <> ''
              ORDER BY address ASC
              LIMIT 60"
         )->fetchAll();

@@ -92,18 +92,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($targetId === $uid) {
             setFlash('You cannot demote or deactivate your own signed-in administrator account.', 'error');
         } else {
-            $tStmt = pdo()->prepare("SELECT id, full_name, status FROM users WHERE id = ? AND role = 'admin' AND deleted_at IS NULL LIMIT 1");
+            $tStmt = pdo()->prepare("SELECT id, full_name, status FROM users WHERE id = ? AND role = 'admin' AND status <> 'deleted' LIMIT 1");
             $tStmt->execute([$targetId]);
             $target = $tStmt->fetch();
             if (!$target) {
                 setFlash('Administrator account not found.', 'error');
             } else {
-                $activeAdmins = (int) pdo()->query("SELECT COUNT(*) FROM users WHERE role = 'admin' AND status = 'active' AND deleted_at IS NULL")->fetchColumn();
+                $activeAdmins = (int) pdo()->query("SELECT COUNT(*) FROM users WHERE role = 'admin' AND status = 'active'")->fetchColumn();
                 $removesActiveAdmin = ($target['status'] === 'active') && ($newRole !== 'admin' || $newStatus !== 'active');
                 if ($removesActiveAdmin && $activeAdmins <= 1) {
                     setFlash('Keep at least one active Administrator account.', 'error');
                 } else {
-                    $upd = pdo()->prepare("UPDATE users SET role = ?, status = ? WHERE id = ? AND role = 'admin' AND deleted_at IS NULL");
+                    $upd = pdo()->prepare("UPDATE users SET role = ?, status = ? WHERE id = ? AND role = 'admin' AND status <> 'deleted'");
                     $upd->execute([$newRole, $newStatus, $targetId]);
                     if ($newRole === 'volunteer') {
                         setFlash("{$target['full_name']} moved to the Volunteers roster.");
@@ -131,7 +131,7 @@ $hotlineVals = [
     fmtPhDisplay(setting('hotline_medical')),
 ];
 $activeHotlines = count(array_filter($hotlineVals, static fn ($v) => trim((string) $v) !== ''));
-$adminAccounts = pdo()->query("SELECT id, full_name, email, phone, address, status, avatar_type, avatar_style, avatar_shape, avatar_url, created_at FROM users WHERE role = 'admin' AND deleted_at IS NULL ORDER BY created_at ASC")->fetchAll();
+$adminAccounts = pdo()->query("SELECT id, full_name, email, phone, address, status, avatar_type, avatar_style, avatar_shape, avatar_url, created_at FROM users WHERE role = 'admin' AND status <> 'deleted' ORDER BY created_at ASC")->fetchAll();
 
 $title = 'Settings';
 require __DIR__ . '/../includes/header.php';

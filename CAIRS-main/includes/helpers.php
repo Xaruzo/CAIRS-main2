@@ -249,7 +249,7 @@ function syncActiveUser(): ?array
     $stmt = pdo()->prepare('SELECT * FROM users WHERE id = ? LIMIT 1');
     $stmt->execute([(int) $u['id']]);
     $live = $stmt->fetch();
-    if (!$live || $live['status'] !== 'active' || !empty($live['deleted_at'])) {
+    if (!$live || $live['status'] !== 'active') {
         unset($_SESSION['user']);
         return null;
     }

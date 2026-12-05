@@ -121,7 +121,7 @@ function ensureSchema(PDO $pdo): void
     try {
         $stmt = $pdo->query("SELECT v FROM settings WHERE k = 'schema_version' LIMIT 1");
         $ver = $stmt ? (string) $stmt->fetchColumn() : '';
-        if ($ver === '4') {
+        if ($ver === '5') {
             return;
         }
     } catch (Throwable $e) {
@@ -142,9 +142,15 @@ function ensureSchema(PDO $pdo): void
     }
 
     try {
-        $cols = $pdo->query("SHOW COLUMNS FROM users LIKE 'deleted_at'")->fetchAll();
-        if (!$cols) {
-            $pdo->exec('ALTER TABLE users ADD COLUMN deleted_at DATETIME NULL DEFAULT NULL AFTER avatar_url, ADD COLUMN deleted_by INT UNSIGNED NULL DEFAULT NULL AFTER deleted_at');
+        $pdo->exec("ALTER TABLE users MODIFY COLUMN status ENUM('active', 'inactive', 'deleted') NOT NULL DEFAULT 'active'");
+        $delAtCols = $pdo->query("SHOW COLUMNS FROM users LIKE 'deleted_at'")->fetchAll();
+        if ($delAtCols) {
+            $pdo->exec("UPDATE users SET status = 'deleted' WHERE deleted_at IS NOT NULL");
+            $pdo->exec('ALTER TABLE users DROP COLUMN deleted_at');
+        }
+        $delByCols = $pdo->query("SHOW COLUMNS FROM users LIKE 'deleted_by'")->fetchAll();
+        if ($delByCols) {
+            $pdo->exec('ALTER TABLE users DROP COLUMN deleted_by');
         }
     } catch (Throwable $e) {
     }
@@ -173,7 +179,7 @@ function ensureSchema(PDO $pdo): void
 
     ensureDemoAccounts($pdo);
     $stmt = $pdo->prepare('INSERT INTO settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)');
-    $stmt->execute(['schema_version', '4']);
+    $stmt->execute(['schema_version', '5']);
 }
 
 function splitSqlStatements(string $sql): array

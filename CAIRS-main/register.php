@@ -37,11 +37,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($pass !== $confirm) $errors[] = 'Passwords do not match.';
 
         if (!$errors) {
-            $chk = pdo()->prepare('SELECT id, deleted_at FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1');
+            $chk = pdo()->prepare('SELECT id, status FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1');
             $chk->execute([$old['email']]);
             if ($existing = $chk->fetch()) {
-                $errors[] = !empty($existing['deleted_at'])
-                    ? 'An archived account uses this email. Contact the barangay admin to restore it.'
+                $errors[] = $existing['status'] === 'deleted'
+                    ? 'A deleted account uses this email. Contact the barangay admin to restore it.'
                     : 'That email is already registered.';
             }
         }

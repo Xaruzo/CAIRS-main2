@@ -28,8 +28,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!$user || !password_verify($password, $user['password'])) {
             $error = 'Email or password is incorrect.';
             loginFailed($email, $ip);
-        } elseif ($user['status'] !== 'active' || !empty($user['deleted_at'])) {
-            $error = 'This account is inactive or archived. Contact the barangay office.';
+        } elseif ($user['status'] === 'deleted') {
+            $error = 'This account has been deleted. Contact the barangay office.';
+        } elseif ($user['status'] !== 'active') {
+            $error = 'This account is inactive. Contact the barangay office.';
         } else {
             loginClear($email);
             session_regenerate_id(true);

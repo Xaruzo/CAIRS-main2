@@ -16,7 +16,7 @@ $volStmt = pdo()->prepare(
     "SELECT u.*,
             (SELECT COUNT(*) FROM reports rp WHERE rp.volunteer_id = u.id AND rp.status IN ('assigned', 'in_progress')) AS active_jobs
      FROM users u
-     WHERE u.role = 'volunteer' AND ((u.status = 'active' AND u.deleted_at IS NULL) OR u.id = ?)
+     WHERE u.role = 'volunteer' AND (u.status = 'active' OR u.id = ?)
      ORDER BY u.full_name ASC"
 );
 $volStmt->execute([(int) ($r['volunteer_id'] ?? 0)]);
@@ -128,7 +128,7 @@ require __DIR__ . '/../includes/header.php';
       <label for="volunteer_id">Volunteer</label>
       <select id="volunteer_id" name="volunteer_id">
         <option value="0">Not assigned</option>
-        <?php foreach ($vols as $v): ?><option value="<?= (int) $v['id'] ?>" <?= (int) $r['volunteer_id'] === (int) $v['id'] ? 'selected' : '' ?>><?= e($v['full_name']) ?><?= !empty($v['deleted_at']) ? ' (archived)' : ($v['status'] !== 'active' ? ' (inactive)' : ' (' . (int) ($v['active_jobs'] ?? 0) . ' active)') ?></option><?php endforeach; ?>
+        <?php foreach ($vols as $v): ?><option value="<?= (int) $v['id'] ?>" <?= (int) $r['volunteer_id'] === (int) $v['id'] ? 'selected' : '' ?>><?= e($v['full_name']) ?><?= $v['status'] === 'deleted' ? ' (deleted)' : ($v['status'] !== 'active' ? ' (inactive)' : ' (' . (int) ($v['active_jobs'] ?? 0) . ' active)') ?></option><?php endforeach; ?>
       </select>
       <label for="priority">Priority</label>
       <select id="priority" name="priority">

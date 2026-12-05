@@ -12,7 +12,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($action === 'toggle') {
         $id = (int) ($_POST['id'] ?? 0);
-        $stmt = pdo()->prepare("UPDATE users SET status = IF(status = 'active', 'inactive', 'active') WHERE id = ? AND role = 'resident' AND deleted_at IS NULL");
+        $stmt = pdo()->prepare("UPDATE users SET status = IF(status = 'active', 'inactive', 'active') WHERE id = ? AND role = 'resident' AND status IN ('active', 'inactive')");
         $stmt->execute([$id]);
         setFlash('Resident account status updated.');
         redirectTo('admin/residents.php');
@@ -21,27 +21,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($id <= 0 || $id === (int) $user['id']) {
             setFlash('Invalid resident account.', 'error');
         } else {
-            $stmt = pdo()->prepare("UPDATE users SET deleted_at = NOW(), deleted_by = ?, status = 'inactive' WHERE id = ? AND role = 'resident' AND deleted_at IS NULL");
-            $stmt->execute([(int) $user['id'], $id]);
+            $stmt = pdo()->prepare("UPDATE users SET status = 'deleted' WHERE id = ? AND role = 'resident' AND status <> 'deleted'");
+            $stmt->execute([$id]);
             if ($stmt->rowCount() > 0) {
-                setFlash('Resident account archived (soft deleted). Historical reports remain intact.');
+                setFlash('Resident account deleted. Historical reports remain intact.');
             } else {
-                setFlash('Resident account not found or already archived.', 'error');
+                setFlash('Resident account not found or already deleted.', 'error');
             }
         }
         redirectTo('admin/residents.php');
     } elseif ($action === 'restore') {
         $id = (int) ($_POST['id'] ?? 0);
-        $stmt = pdo()->prepare("UPDATE users SET deleted_at = NULL, deleted_by = NULL, status = 'active' WHERE id = ? AND role = 'resident' AND deleted_at IS NOT NULL");
+        $stmt = pdo()->prepare("UPDATE users SET status = 'active' WHERE id = ? AND role = 'resident' AND status = 'deleted'");
         $stmt->execute([$id]);
         if ($stmt->rowCount() > 0) {
             setFlash('Resident account restored and reactivated.');
         } else {
-            setFlash('Archived resident account not found.', 'error');
+            setFlash('Deleted resident account not found.', 'error');
         }
         redirectTo('admin/residents.php?status=deleted');
     } elseif ($action === 'add') {
         $fullName = trim((string) ($_POST['full_name'] ?? ''));
+        $email = trim((string) ($_POST['email'] ?? ''));
         $phoneRaw = trim((string) ($_POST['phone'] ?? ''));
         $phoneRes = parsePhMobile($phoneRaw);
         $phone = $phoneRes['ok'] ? $phoneRes['value'] : $phoneRaw;
@@ -55,11 +56,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (strlen($pass) < 6) $errors[] = 'Temporary password must be at least 6 characters.';
 
         if (!$errors) {
-            $chk = pdo()->prepare('SELECT id, deleted_at FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1');
+            $chk = pdo()->prepare('SELECT id, status FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1');
             $chk->execute([$email]);
             if ($existing = $chk->fetch()) {
-                $errors[] = !empty($existing['deleted_at'])
-                    ? 'That email belongs to an archived account. Filter by Archived to restore it.'
+                $errors[] = $existing['status'] === 'deleted'
+                    ? 'That email belongs to a deleted account. Filter by Deleted to restore it.'
                     : 'That email address is already registered.';
             }
         }
@@ -95,7 +96,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             setFlash('New temporary password must be at least 6 characters.', 'error');
         } else {
             if ($newPw !== '') {
-                $upd = pdo()->prepare("UPDATE users SET full_name = ?, phone = ?, address = ?, role = ?, password = ? WHERE id = ? AND role = 'resident' AND deleted_at IS NULL");
+                $upd = pdo()->prepare("UPDATE users SET full_name = ?, phone = ?, address = ?, role = ?, password = ? WHERE id = ? AND role = 'resident' AND status <> 'deleted'");
                 $upd->execute([
                     $fullName,
                     $phone !== '' ? $phone : null,
@@ -105,7 +106,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $id,
                 ]);
             } else {
-                $upd = pdo()->prepare("UPDATE users SET full_name = ?, phone = ?, address = ?, role = ? WHERE id = ? AND role = 'resident' AND deleted_at IS NULL");
+                $upd = pdo()->prepare("UPDATE users SET full_name = ?, phone = ?, address = ?, role = ? WHERE id = ? AND role = 'resident' AND status <> 'deleted'");
                 $upd->execute([
                     $fullName,
                     $phone !== '' ? $phone : null,
@@ -136,11 +137,11 @@ $allRows = pdo()->query(
      ORDER BY u.created_at DESC"
 )->fetchAll();
 
-$activeList = array_values(array_filter($allRows, static fn (array $r): bool => empty($r['deleted_at'])));
-$archivedRows = array_values(array_filter($allRows, static fn (array $r): bool => !empty($r['deleted_at'])));
+$activeList = array_values(array_filter($allRows, static fn (array $r): bool => $r['status'] !== 'deleted'));
+$deletedRows = array_values(array_filter($allRows, static fn (array $r): bool => $r['status'] === 'deleted'));
 
 $totalCount = count($activeList);
-$archivedCount = count($archivedRows);
+$deletedCount = count($deletedRows);
 $activeCount = 0;
 $inactiveCount = 0;
 $totalReportsFiled = 0;
@@ -157,7 +158,7 @@ $sort = (string) ($_GET['sort'] ?? 'newest');
 if (!in_array($sort, ['newest', 'name', 'reports'], true)) $sort = 'newest';
 
 $rows = array_values(array_filter($allRows, function (array $r) use ($q, $statusFilter): bool {
-    $isDel = !empty($r['deleted_at']);
+    $isDel = $r['status'] === 'deleted';
     if ($statusFilter === 'deleted') {
         if (!$isDel) return false;
     } else {
@@ -193,7 +194,7 @@ if (isset($_GET['export'])) {
             $r['total'],
             $r['open_reports'],
             $r['resolved_reports'],
-            !empty($r['deleted_at']) ? 'Archived' : ucfirst((string) $r['status']),
+            ucfirst((string) $r['status']),
             $r['created_at'],
         ]));
     }
@@ -221,7 +222,7 @@ require __DIR__ . '/../includes/header.php';
 <?php foreach ($errors as $er): ?><div class="flash error"><?= e($er) ?></div><?php endforeach; ?>
 
 <div class="grid grid-4">
-  <?= statCard('users', 'Total residents', $totalCount, $archivedCount > 0 ? $archivedCount . ' archived' : 'Registered community accounts', 'primary') ?>
+  <?= statCard('users', 'Total residents', $totalCount, $deletedCount > 0 ? $deletedCount . ' deleted' : 'Registered community accounts', 'primary') ?>
   <?= statCard('check', 'Active accounts', $activeCount, 'Verified & able to file reports', 'success') ?>
   <?= statCard('alert', 'Inactive accounts', $inactiveCount, 'Deactivated or suspended', $inactiveCount > 0 ? 'warning' : 'muted') ?>
   <?= statCard('file', 'Reports filed', $totalReportsFiled, 'Total community submissions', 'info') ?>
@@ -234,7 +235,7 @@ require __DIR__ . '/../includes/header.php';
       <option value="all" <?= $statusFilter === 'all' ? 'selected' : '' ?>>All active &amp; inactive</option>
       <option value="active" <?= $statusFilter === 'active' ? 'selected' : '' ?>>Active only</option>
       <option value="inactive" <?= $statusFilter === 'inactive' ? 'selected' : '' ?>>Inactive only</option>
-      <option value="deleted" <?= $statusFilter === 'deleted' ? 'selected' : '' ?>>Archived (<?= $archivedCount ?>)</option>
+      <option value="deleted" <?= $statusFilter === 'deleted' ? 'selected' : '' ?>>Deleted (<?= $deletedCount ?>)</option>
     </select>
   </div>
   <div class="filter-field">
@@ -247,7 +248,7 @@ require __DIR__ . '/../includes/header.php';
   <button class="btn" type="submit">Filter</button>
   <?php if ($hasFilters): ?><a class="btn ghost" href="residents.php">Reset</a><?php endif; ?>
   <div class="filters-end">
-    <span class="filters-count"><?= count($rows) ?> of <?= $statusFilter === 'deleted' ? $archivedCount : $totalCount ?> shown</span>
+    <span class="filters-count"><?= count($rows) ?> of <?= $statusFilter === 'deleted' ? $deletedCount : $totalCount ?> shown</span>
     <div class="view-switch" role="group" aria-label="Layout view" data-dir-switch="residents">
       <button type="button" class="view-switch-btn is-active" data-view-mode="table" aria-pressed="true"><?= icon('list', 14) ?><span>Table</span></button>
       <button type="button" class="view-switch-btn" data-view-mode="grid" aria-pressed="false"><?= icon('grid', 14) ?><span>Cards</span></button>
@@ -276,14 +277,14 @@ require __DIR__ . '/../includes/header.php';
     </tr>
   </thead>
   <tbody>
-  <?php foreach ($rows as $resUser): $isArchived = !empty($resUser['deleted_at']); ?>
+  <?php foreach ($rows as $resUser): $isDeleted = $resUser['status'] === 'deleted'; ?>
     <tr>
       <td data-label="Resident">
         <div class="user-cell">
           <?= renderAvatar($resUser) ?>
           <div class="user-cell-copy">
             <span class="user-cell-name"><?= e($resUser['full_name']) ?></span>
-            <span class="user-cell-meta"><?= $isArchived ? 'Archived ' . e(fmtDate($resUser['deleted_at'])) : 'Joined ' . e(fmtDate($resUser['created_at'])) ?></span>
+            <span class="user-cell-meta">Joined <?= e(fmtDate($resUser['created_at'])) ?></span>
           </div>
         </div>
       </td>
@@ -307,11 +308,7 @@ require __DIR__ . '/../includes/header.php';
         </div>
       </td>
       <td data-label="Status">
-        <?php if ($isArchived): ?>
-          <span class="badge s-rejected">Archived</span>
-        <?php else: ?>
-          <span class="badge <?= $resUser['status'] === 'active' ? 's-resolved' : 's-rejected' ?>"><?= e(ucfirst((string) $resUser['status'])) ?></span>
-        <?php endif; ?>
+        <span class="badge <?= $resUser['status'] === 'active' ? 's-resolved' : 's-rejected' ?>"><?= e(ucfirst((string) $resUser['status'])) ?></span>
       </td>
       <td class="act" data-label="Actions">
         <div class="row-menu">
@@ -320,7 +317,7 @@ require __DIR__ . '/../includes/header.php';
             <span class="row-menu-label">Actions</span>
           </button>
           <div class="row-menu-list" role="menu" hidden>
-            <?php if ($isArchived): ?>
+            <?php if ($isDeleted): ?>
               <form method="post" data-confirm-title="Restore <?= e($resUser['full_name']) ?>?" data-confirm-cta="Restore" data-confirm-tone="primary" data-confirm="They will be reactivated and able to sign in again.">
                 <?= csrfField() ?>
                 <input type="hidden" name="action" value="restore">
@@ -346,7 +343,7 @@ require __DIR__ . '/../includes/header.php';
                 <button class="row-menu-item" type="submit" role="menuitem"><?= icon('power', 15) ?><span><?= $resUser['status'] === 'active' ? 'Deactivate' : 'Activate' ?></span></button>
               </form>
               <div class="row-menu-sep" role="separator"></div>
-              <form method="post" data-confirm-title="Delete <?= e($resUser['full_name']) ?>?" data-confirm-cta="Delete" data-confirm-tone="danger" data-confirm="Their report history is preserved and they can be restored anytime from the Archived filter.">
+              <form method="post" data-confirm-title="Delete <?= e($resUser['full_name']) ?>?" data-confirm-cta="Delete" data-confirm-tone="danger" data-confirm="Their report history is preserved and they can be restored anytime from the Deleted filter.">
                 <?= csrfField() ?>
                 <input type="hidden" name="action" value="delete">
                 <input type="hidden" name="id" value="<?= (int) $resUser['id'] ?>">

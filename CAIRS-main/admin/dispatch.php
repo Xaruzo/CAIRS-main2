@@ -11,7 +11,7 @@ $vols = pdo()->query(
             SUM(CASE WHEN r.status IN ('assigned','in_progress') THEN 1 ELSE 0 END) AS active_jobs
      FROM users u
      LEFT JOIN reports r ON r.volunteer_id = u.id
-     WHERE u.role = 'volunteer' AND u.status = 'active' AND u.deleted_at IS NULL
+     WHERE u.role = 'volunteer' AND u.status = 'active'
      GROUP BY u.id, u.full_name, u.phone
      ORDER BY u.full_name ASC"
 )->fetchAll();

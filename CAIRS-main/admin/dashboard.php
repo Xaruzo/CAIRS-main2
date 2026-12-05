@@ -27,8 +27,8 @@ foreach ($allReports as $r) {
 }
 
 $total = count($allReports);
-$residents = (int) pdo()->query("SELECT COUNT(*) FROM users WHERE role = 'resident' AND deleted_at IS NULL")->fetchColumn();
-$volunteers = (int) pdo()->query("SELECT COUNT(*) FROM users WHERE role = 'volunteer' AND status = 'active' AND deleted_at IS NULL")->fetchColumn();
+$residents = (int) pdo()->query("SELECT COUNT(*) FROM users WHERE role = 'resident' AND status <> 'deleted'")->fetchColumn();
+$volunteers = (int) pdo()->query("SELECT COUNT(*) FROM users WHERE role = 'volunteer' AND status = 'active'")->fetchColumn();
 
 $startCur = strtotime(date('Y-m-01 00:00:00'));
 $startPrev = strtotime('-1 month', $startCur);

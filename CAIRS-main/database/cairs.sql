@@ -9,13 +9,11 @@ CREATE TABLE IF NOT EXISTS `users` (
   `role` ENUM('resident', 'volunteer', 'admin') NOT NULL DEFAULT 'resident',
   `phone` VARCHAR(40) NULL,
   `address` VARCHAR(200) NULL,
-  `status` ENUM('active', 'inactive') NOT NULL DEFAULT 'active',
+  `status` ENUM('active', 'inactive', 'deleted') NOT NULL DEFAULT 'active',
   `avatar_type` ENUM('badge', 'image') NOT NULL DEFAULT 'badge',
   `avatar_style` VARCHAR(30) NOT NULL DEFAULT 'initials',
   `avatar_shape` ENUM('circle', 'badge') NOT NULL DEFAULT 'circle',
   `avatar_url` VARCHAR(500) NULL,
-  `deleted_at` DATETIME NULL DEFAULT NULL,
-  `deleted_by` INT UNSIGNED NULL DEFAULT NULL,
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
