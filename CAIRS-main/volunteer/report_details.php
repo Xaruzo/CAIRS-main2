@@ -19,25 +19,49 @@ $errors = [];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $open) {
     csrfCheckOrDie();
-    $status = (string) ($_POST['status'] ?? '');
+    $action = (string) ($_POST['action'] ?? 'update');
     $remark = trim((string) ($_POST['remark'] ?? ''));
-    if (!in_array($status, ['in_progress', 'resolved'], true)) {
-        $errors[] = 'Choose In progress or Resolved.';
-    }
-    if ($status === 'resolved' && $remark === '') {
-        $errors[] = 'Describe what was done before marking it resolved.';
-    }
-    if (!$errors) {
-        $upd = pdo()->prepare('UPDATE reports SET status = ?, updated_at = NOW() WHERE id = ?');
-        $upd->execute([$status, $id]);
-        logUpdate($id, $uid, $status, $remark);
-        notify((int) $r['resident_id'], $id, refNo($id) . ' is now ' . statusLabel($status) . '.');
-        $admins = pdo()->query("SELECT id FROM users WHERE role = 'admin' AND status = 'active'")->fetchAll();
-        foreach ($admins as $a) {
-            notify((int) $a['id'], $id, $user['full_name'] . ' set ' . refNo($id) . ' to ' . statusLabel($status) . '.');
+
+    if ($action === 'decline') {
+        if ($r['status'] !== 'assigned') {
+            $errors[] = 'A report that is already in progress cannot be declined.';
+        } else {
+            $reason = mb_substr($remark, 0, 500);
+            $upd = pdo()->prepare("UPDATE reports SET status = 'pending', volunteer_id = NULL, updated_at = NOW() WHERE id = ?");
+            $upd->execute([$id]);
+            $note = 'Declined the assignment.';
+            if ($reason !== '') {
+                $note .= ' ' . $reason;
+            }
+            logUpdate($id, $uid, 'pending', $note);
+            notify((int) $r['resident_id'], $id, refNo($id) . ' is awaiting reassignment.');
+            $admins = pdo()->query("SELECT id FROM users WHERE role = 'admin' AND status = 'active'")->fetchAll();
+            foreach ($admins as $a) {
+                notify((int) $a['id'], $id, $user['full_name'] . ' declined ' . refNo($id) . '. Reassignment needed.');
+            }
+            setFlash('You declined the assignment. The admin has been notified.');
+            redirectTo('volunteer/assigned_reports.php');
         }
-        setFlash('Report updated.');
-        redirectTo('volunteer/report_details.php?id=' . $id);
+    } else {
+        $status = (string) ($_POST['status'] ?? '');
+        if (!in_array($status, ['in_progress', 'resolved'], true)) {
+            $errors[] = 'Choose In progress or Resolved.';
+        }
+        if ($status === 'resolved' && $remark === '') {
+            $errors[] = 'Describe what was done before marking it resolved.';
+        }
+        if (!$errors) {
+            $upd = pdo()->prepare('UPDATE reports SET status = ?, updated_at = NOW() WHERE id = ?');
+            $upd->execute([$status, $id]);
+            logUpdate($id, $uid, $status, $remark);
+            notify((int) $r['resident_id'], $id, refNo($id) . ' is now ' . statusLabel($status) . '.');
+            $admins = pdo()->query("SELECT id FROM users WHERE role = 'admin' AND status = 'active'")->fetchAll();
+            foreach ($admins as $a) {
+                notify((int) $a['id'], $id, $user['full_name'] . ' set ' . refNo($id) . ' to ' . statusLabel($status) . '.');
+            }
+            setFlash('Report updated.');
+            redirectTo('volunteer/report_details.php?id=' . $id);
+        }
     }
 }
 
@@ -82,6 +106,13 @@ require __DIR__ . '/../includes/header.php';
       <?php endif; ?>
       <?php else: ?>
       <?php foreach ($errors as $er): ?><div class="flash error"><?= e($er) ?></div><?php endforeach; ?>
+      <?php if ($r['status'] === 'assigned'): ?>
+      <form method="post" style="margin-bottom:14px">
+        <?= csrfField() ?>
+        <input type="hidden" name="status" value="in_progress">
+        <button class="btn" type="submit"><?= icon('check', 15) ?> Accept &amp; start</button>
+      </form>
+      <?php endif; ?>
       <form method="post">
         <?= csrfField() ?>
         <label for="status">New status</label>
@@ -93,6 +124,19 @@ require __DIR__ . '/../includes/header.php';
         <textarea id="remark" name="remark" style="min-height:90px"></textarea>
         <p style="margin-top:16px"><button class="btn" type="submit">Post update</button></p>
       </form>
+      <?php if ($r['status'] === 'assigned'): ?>
+      <div class="decline-box">
+        <h3>Can't take this one?</h3>
+        <p class="muted">Declining returns the report to the admin for reassignment.</p>
+        <form method="post" data-confirm="Decline this assignment and return it to the admin?" data-confirm-cta="Decline assignment" data-confirm-tone="danger">
+          <?= csrfField() ?>
+          <input type="hidden" name="action" value="decline">
+          <label for="decline-reason">Reason (optional)</label>
+          <textarea id="decline-reason" name="remark" maxlength="500" style="min-height:70px" placeholder="e.g. I am already on another emergency..."></textarea>
+          <p style="margin-top:12px"><button class="btn ghost" type="submit">Decline assignment</button></p>
+        </form>
+      </div>
+      <?php endif; ?>
     <?php endif; ?>
   </div>
 </div>

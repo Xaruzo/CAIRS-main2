@@ -47,14 +47,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     [$label, $catName] = $types[$key];
-    $catId = (int) $cats[0]['id'];
+    $catId = 0;
+    $otherId = 0;
     foreach ($cats as $c) {
-        if (strtolower($c['name']) === strtolower($catName)) {
+        $cName = strtolower((string) $c['name']);
+        if ($cName === strtolower($catName)) {
             $catId = (int) $c['id'];
             break;
         }
-        if (strtolower($c['name']) === 'other') {
-            $catId = (int) $c['id'];
+        if ($cName === 'other') {
+            $otherId = (int) $c['id'];
+        }
+    }
+    if ($catId === 0) {
+        $catId = $otherId;
+    }
+    if ($catId === 0) {
+        try {
+            $ins = pdo()->prepare('INSERT INTO categories (name) VALUES (?)');
+            $ins->execute(['Other']);
+            $catId = (int) pdo()->lastInsertId();
+        } catch (Throwable $e) {
+            $catId = (int) $cats[0]['id'];
         }
     }
 
@@ -131,58 +145,4 @@ require __DIR__ . '/../includes/header.php';
   </div>
 </div>
 
-<script>
-(function () {
-  var form = document.getElementById('sos-form'), modal = document.getElementById('sos-modal');
-  var typeIn = document.getElementById('sos-type'), latIn = document.getElementById('sos-lat'), lngIn = document.getElementById('sos-lng');
-  var gps = document.getElementById('gps'), gpsText = document.getElementById('gps-text');
-  var arc = document.getElementById('sos-arc'), secs = document.getElementById('sos-secs'), what = document.getElementById('sos-what');
-  var TOTAL = 5, CIRC = 276.5, left = TOTAL, timer = null, sent = false;
-
-  document.body.appendChild(modal);
-
-  function gpsState(state, text) { gps.setAttribute('data-state', state); gpsText.textContent = text; }
-  if (navigator.geolocation) {
-    navigator.geolocation.getCurrentPosition(function (p) {
-      latIn.value = p.coords.latitude.toFixed(7);
-      lngIn.value = p.coords.longitude.toFixed(7);
-      gpsState('ok', 'Location found. It will be sent with your SOS.');
-    }, function () {
-      gpsState('fail', 'Location not available. Your home address will be sent instead.');
-    }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
-  } else {
-    gpsState('fail', 'Location not supported. Your home address will be sent instead.');
-  }
-
-  function stop() { if (timer) { clearInterval(timer); timer = null; } }
-  function send() { if (sent) return; sent = true; stop(); form.submit(); }
-
-  function start(type, label) {
-    stop();
-    typeIn.value = type;
-    what.textContent = label;
-    left = TOTAL;
-    secs.textContent = left;
-    arc.style.transition = 'none';
-    arc.style.strokeDashoffset = '0';
-    void arc.getBoundingClientRect();
-    arc.style.transition = '';
-    arc.style.strokeDashoffset = String(CIRC / TOTAL);
-    timer = setInterval(function () {
-      left -= 1;
-      secs.textContent = Math.max(left, 0);
-      if (left <= 0) { send(); return; }
-      arc.style.strokeDashoffset = String(CIRC * (TOTAL - left + 1) / TOTAL);
-    }, 1000);
-  }
-
-  Array.prototype.forEach.call(document.querySelectorAll('.sos-tile'), function (tile) {
-    tile.addEventListener('click', function () { start(tile.getAttribute('data-type'), tile.getAttribute('data-label')); });
-  });
-  document.getElementById('sos-now').addEventListener('click', send);
-
-  new MutationObserver(function () { if (!modal.classList.contains('is-open')) stop(); })
-    .observe(modal, { attributes: true, attributeFilter: ['class'] });
-})();
-</script>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

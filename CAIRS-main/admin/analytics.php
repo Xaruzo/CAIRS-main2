@@ -4,18 +4,38 @@ declare(strict_types=1);
 require_once __DIR__ . '/../includes/helpers.php';
 $user = requireRole('admin');
 
-$allReports = pdo()->query('SELECT status, created_at, updated_at FROM reports')->fetchAll();
+$allReports = pdo()->query('SELECT id, status, created_at, updated_at FROM reports')->fetchAll();
 $total = count($allReports);
 $resolvedRows = array_values(array_filter($allReports, fn($r) => $r['status'] === 'resolved'));
 $resolved = count($resolvedRows);
 
 $avgHours = null;
 if ($resolved > 0) {
-    $sumHours = 0.0;
-    foreach ($resolvedRows as $r) {
-        $sumHours += (strtotime((string) $r['updated_at']) - strtotime((string) $r['created_at'])) / 3600.0;
+    $resolvedAt = [];
+    try {
+        $ruRows = pdo()->query(
+            "SELECT report_id, MIN(created_at) AS resolved_at
+             FROM report_updates
+             WHERE status = 'resolved'
+             GROUP BY report_id"
+        )->fetchAll();
+        foreach ($ruRows as $ruRow) {
+            $resolvedAt[(int) $ruRow['report_id']] = (string) $ruRow['resolved_at'];
+        }
+    } catch (Throwable $e) {
     }
-    $avgHours = $sumHours / $resolved;
+
+    $sumHours = 0.0;
+    $counted = 0;
+    foreach ($resolvedRows as $r) {
+        $end = $resolvedAt[(int) $r['id']] ?? (string) $r['updated_at'];
+        $startTs = strtotime((string) $r['created_at']);
+        $endTs = strtotime($end);
+        if ($startTs === false || $endTs === false || $endTs < $startTs) continue;
+        $sumHours += ($endTs - $startTs) / 3600.0;
+        $counted++;
+    }
+    $avgHours = $counted > 0 ? $sumHours / $counted : null;
 }
 
 $byStatus = [

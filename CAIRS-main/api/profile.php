@@ -106,7 +106,13 @@ if ($avatarType === 'image') {
             $fail('Profile photo must be under 3 MB.', 'avatar');
         }
         $ext = $m[1] === 'jpeg' ? 'jpg' : $m[1];
-        $fname = "avatar_{$uid}_" . time() . ".{$ext}";
+        $imgInfo = @getimagesizefromstring($buf);
+        $mimeToExt = ['image/png' => 'png', 'image/jpeg' => 'jpg', 'image/webp' => 'webp'];
+        $actualExt = $imgInfo ? ($mimeToExt[$imgInfo['mime']] ?? '') : '';
+        if ($actualExt !== $ext || (int) $imgInfo[0] > 8000 || (int) $imgInfo[1] > 8000) {
+            $fail('The uploaded file is not a valid PNG, JPG, or WebP image.', 'avatar');
+        }
+        $fname = "avatar_{$uid}_" . bin2hex(random_bytes(8)) . ".{$ext}";
         file_put_contents($uploadDir . '/' . $fname, $buf);
         $removeOldAvatars($uid, $fname);
         $nextAvatarUrl = '/assets/uploads/' . $fname;

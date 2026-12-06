@@ -21,6 +21,7 @@ $volStmt = pdo()->prepare(
 );
 $volStmt->execute([(int) ($r['volunteer_id'] ?? 0)]);
 $vols = $volStmt->fetchAll();
+$volunteerCapacity = (int) setting('volunteer_capacity', '0');
 $statuses = ['pending', 'assigned', 'in_progress', 'resolved', 'rejected'];
 $errors = [];
 
@@ -49,6 +50,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         if (!$volObj) {
             $errors[] = 'Choose an active volunteer.';
+        } elseif (
+            $volunteerCapacity > 0
+            && (int) $volObj['id'] !== (int) ($r['volunteer_id'] ?? 0)
+            && (int) $volObj['active_jobs'] >= $volunteerCapacity
+        ) {
+            $errors[] = $volObj['full_name'] . ' already has ' . (int) $volObj['active_jobs'] . ' active job' . ((int) $volObj['active_jobs'] === 1 ? '' : 's') . ' (limit ' . $volunteerCapacity . '). Resolve one first or raise the limit in Settings.';
         }
     }
 
@@ -80,8 +87,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($status !== $prevStatus || $newVol) {
             notify((int) $r['resident_id'], $id, refNo($id) . ' is now ' . statusLabel($status) . '.');
         }
-        if ($newVol && $vol !== null) {
+        if ($vol !== null && $vol !== $prevVol) {
             notify($vol, $id, 'You were assigned to ' . refNo($id) . ': ' . $r['title']);
+        }
+        if ($prevVol !== null && $prevVol !== $vol) {
+            notify($prevVol, $id, 'You were unassigned from ' . refNo($id) . ': ' . $r['title']);
         }
 
         setFlash('Report updated.');
@@ -110,7 +120,7 @@ require __DIR__ . '/../includes/header.php';
         <dt>Reference</dt><dd><?= refNo($r['id']) ?></dd>
         <dt>Category</dt><dd><?= e($r['category']) ?></dd>
         <dt>Location</dt><dd><?= e($r['location']) ?></dd>
-        <dt>Resident</dt><dd><?= e($r['resident_name']) ?><?php if (!empty($r['resident_phone'])): ?> <a class="tel-link" href="tel:<?= e(phTelHref((string) $r['resident_phone'])) ?>"><?= icon('phone', 14) ?> <?= e(fmtPhDisplay((string) $r['resident_phone'])) ?></a><?php endif; ?></dd>
+        <dt><?= ($r['resident_role'] ?? '') === 'admin' ? 'Dispatched by' : 'Reported by' ?></dt><dd><?= e($r['resident_name']) ?><?php if (!empty($r['resident_phone'])): ?> <a class="tel-link" href="tel:<?= e(phTelHref((string) $r['resident_phone'])) ?>"><?= icon('phone', 14) ?> <?= e(fmtPhDisplay((string) $r['resident_phone'])) ?></a><?php endif; ?></dd>
         <dt>Filed</dt><dd><?= e(fmtDate($r['created_at'])) ?></dd>
       </dl>
       <h3 style="margin-top:20px">Description</h3>
@@ -128,7 +138,7 @@ require __DIR__ . '/../includes/header.php';
       <label for="volunteer_id">Volunteer</label>
       <select id="volunteer_id" name="volunteer_id">
         <option value="0">Not assigned</option>
-        <?php foreach ($vols as $v): ?><option value="<?= (int) $v['id'] ?>" <?= (int) $r['volunteer_id'] === (int) $v['id'] ? 'selected' : '' ?>><?= e($v['full_name']) ?><?= $v['status'] === 'deleted' ? ' (deleted)' : ($v['status'] !== 'active' ? ' (inactive)' : ' (' . (int) ($v['active_jobs'] ?? 0) . ' active)') ?></option><?php endforeach; ?>
+        <?php foreach ($vols as $v): ?><option value="<?= (int) $v['id'] ?>" <?= (int) $r['volunteer_id'] === (int) $v['id'] ? 'selected' : '' ?>><?= e($v['full_name']) ?><?= $v['status'] === 'deleted' ? ' (deleted)' : ($v['status'] !== 'active' ? ' (inactive)' : ' (' . (int) ($v['active_jobs'] ?? 0) . ' active' . ($volunteerCapacity > 0 ? '/' . $volunteerCapacity : '') . ')') ?></option><?php endforeach; ?>
       </select>
       <label for="priority">Priority</label>
       <select id="priority" name="priority">

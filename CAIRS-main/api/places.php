@@ -44,21 +44,36 @@ $addPlace = static function (string $label, string $sub, string $kind, ?float $p
 $addPlace($barangay, 'Configured barangay center', 'barangay', $lat, $lng);
 
 try {
-    $rRows = pdo()->query(
-        "SELECT location, latitude, longitude
-         FROM reports
-         WHERE location IS NOT NULL AND TRIM(location) <> ''
-         ORDER BY id DESC
-         LIMIT 60"
-    )->fetchAll();
+    $isStaff = $u && in_array($u['role'], ['admin', 'volunteer'], true);
+    if ($isStaff) {
+        $rRows = pdo()->query(
+            "SELECT location, latitude, longitude
+             FROM reports
+             WHERE location IS NOT NULL AND TRIM(location) <> ''
+             ORDER BY id DESC
+             LIMIT 60"
+        )->fetchAll();
+    } elseif ($u) {
+        $rStmt = pdo()->prepare(
+            "SELECT location, latitude, longitude
+             FROM reports
+             WHERE resident_id = ? AND location IS NOT NULL AND TRIM(location) <> ''
+             ORDER BY id DESC
+             LIMIT 60"
+        );
+        $rStmt->execute([(int) $u['id']]);
+        $rRows = $rStmt->fetchAll();
+    } else {
+        $rRows = [];
+    }
 
     foreach ($rRows as $row) {
         $pLat = $row['latitude'] !== null ? (float) $row['latitude'] : null;
         $pLng = $row['longitude'] !== null ? (float) $row['longitude'] : null;
-        $addPlace((string) $row['location'], 'Barangay area', 'local', $pLat, $pLng);
+        $addPlace((string) $row['location'], $isStaff ? 'Barangay area' : 'Your saved location', 'local', $pLat, $pLng);
     }
 
-    if ($u && in_array($u['role'], ['admin', 'volunteer'], true)) {
+    if ($isStaff) {
         $uRows = pdo()->query(
             "SELECT DISTINCT address
              FROM users

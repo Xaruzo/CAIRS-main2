@@ -44,13 +44,22 @@ if ($u['role'] === 'admin') {
             $vSos++;
         }
     }
-    $vLast = $vRows[0] ?? null;
     $out['nav_count'] = count($vRows);
     $out['sos'] = $vSos;
-    $out['assign_last'] = $vLast ? (int) $vLast['id'] : 0;
-    $out['assign_is_sos'] = $vLast ? ((int) ($vLast['is_sos'] ?? 0) === 1) : false;
-    $out['assign_title'] = $vLast ? refNo($vLast['id']) . ' ' . $vLast['title'] : '';
-    $out['assign_url'] = $vLast ? BASE_URL . '/volunteer/report_details.php?id=' . (int) $vLast['id'] : '';
+
+    $lastAssignStmt = pdo()->prepare(
+        "SELECT ru.id AS update_id, r.id, r.title, r.is_sos
+         FROM report_updates ru
+         JOIN reports r ON r.id = ru.report_id
+         WHERE r.volunteer_id = ? AND ru.status = 'assigned'
+         ORDER BY ru.id DESC LIMIT 1"
+    );
+    $lastAssignStmt->execute([(int) $u['id']]);
+    $lastAssign = $lastAssignStmt->fetch() ?: null;
+    $out['assign_last'] = $lastAssign ? (int) $lastAssign['update_id'] : 0;
+    $out['assign_is_sos'] = $lastAssign ? ((int) ($lastAssign['is_sos'] ?? 0) === 1) : false;
+    $out['assign_title'] = $lastAssign ? refNo((int) $lastAssign['id']) . ' ' . $lastAssign['title'] : '';
+    $out['assign_url'] = $lastAssign ? BASE_URL . '/volunteer/report_details.php?id=' . (int) $lastAssign['id'] : '';
 }
 
 echo json_encode($out, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);

@@ -97,6 +97,7 @@ $pageDesc = "{$site} - Community Assistance and Incident Reporting System for ba
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0f1b2d">
 <meta name="csrf-token" content="<?= e(csrfToken()) ?>">
+<meta name="csp-nonce" content="<?= e(cspNonce()) ?>">
 <meta name="description" content="<?= e($pageDesc) ?>">
 <meta property="og:title" content="<?= e($pageTitle) ?> | <?= e($site) ?>">
 <meta property="og:description" content="<?= e($pageDesc) ?>">
@@ -108,7 +109,7 @@ $pageDesc = "{$site} - Community Assistance and Incident Reporting System for ba
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<script>(function(){try{var m=localStorage.getItem('cairs_theme');if(m!=='light'&&m!=='dark'&&m!=='system')m='light';var d=m==='dark'||(m==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;r.setAttribute('data-theme',d?'dark':'light');r.setAttribute('data-theme-mode',m);var mt=document.querySelector('meta[name="theme-color"]');if(mt)mt.setAttribute('content',d?'#0b1220':'#0f1b2d');}catch(_){}})();</script>
+<script nonce="<?= e(cspNonce()) ?>">(function(){try{var m=localStorage.getItem('cairs_theme');if(m!=='light'&&m!=='dark'&&m!=='system')m='light';var d=m==='dark'||(m==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;r.setAttribute('data-theme',d?'dark':'light');r.setAttribute('data-theme-mode',m);var mt=document.querySelector('meta[name="theme-color"]');if(mt)mt.setAttribute('content',d?'#0b1220':'#0f1b2d');}catch(_){}})();</script>
 <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css">
 </head>
 <body class="<?= $u ? 'app role-' . e($u['role']) : 'public' ?>" data-base="<?= e(BASE_URL) ?>"<?= $u ? ' data-poll="' . e(BASE_URL) . '/api/poll.php"' : '' ?>>
@@ -132,7 +133,7 @@ $pageDesc = "{$site} - Community Assistance and Incident Reporting System for ba
   <nav>
     <?php foreach (($menus[$u['role']] ?? []) as [$navPath, $label, $ic, $shortLabel]): ?>
       <?php $hasNavBadge = ($navBadgeTarget !== '' && $navPath === $navBadgeTarget); ?>
-      <a href="<?= BASE_URL ?>/<?= e($navPath) ?>" class="<?= $current === $navPath ? 'active' : '' ?>" title="<?= e($label) ?>"<?= $hasNavBadge ? ' data-nav-badge="1"' : '' ?>>
+      <a href="<?= BASE_URL ?>/<?= e($navPath) ?>" class="<?= $current === $navPath ? 'active' : '' ?>"<?= $current === $navPath ? ' aria-current="page"' : '' ?> title="<?= e($label) ?>"<?= $hasNavBadge ? ' data-nav-badge="1"' : '' ?>>
         <?= icon($ic, 19) ?><span class="nav-text"><?= e($label) ?></span><span class="nav-short" aria-hidden="true"><?= e($shortLabel) ?></span><?php if ($hasNavBadge && $navBadgeCount > 0): ?><span class="count<?= $navSosActive ? ' is-sos' : '' ?>"><?= $navBadgeCount ?></span><?php endif; ?>
       </a>
     <?php endforeach; ?>
@@ -244,7 +245,7 @@ $pageDesc = "{$site} - Community Assistance and Incident Reporting System for ba
           </div>
           <div class="notif-pop-foot">
             <span class="notif-pop-live"><i class="live-dot"></i> Live Alerts</span>
-            <span class="notif-pop-hint">Real-time feed</span>
+            <a class="notif-pop-hint" href="<?= BASE_URL ?>/notifications.php">View all <?= icon('arrow', 13) ?></a>
           </div>
         </div>
       </div>

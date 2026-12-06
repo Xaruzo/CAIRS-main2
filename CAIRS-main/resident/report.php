@@ -29,8 +29,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if (!$cat) $errors[] = 'Choose a category.';
     if ($old['title'] === '') $errors[] = 'Enter a short title.';
+    if (mb_strlen($old['title']) > 150) $errors[] = 'Title must be 150 characters or fewer.';
     if (mb_strlen($old['description']) < 10) $errors[] = 'Describe the incident in at least 10 characters.';
+    if (mb_strlen($old['description']) > 5000) $errors[] = 'Description must be 5,000 characters or fewer.';
     if ($old['location'] === '') $errors[] = 'Enter where it happened.';
+    if (mb_strlen($old['location']) > 255) $errors[] = 'Location must be 255 characters or fewer.';
 
     $hasLat = $old['latitude'] !== '' && is_numeric($old['latitude']);
     $hasLng = $old['longitude'] !== '' && is_numeric($old['longitude']);

@@ -296,16 +296,25 @@ header('X-Content-Type-Options: nosniff');
     function resolveInitialActive() {
       var curPath = window.location.pathname;
       var curHash = window.location.hash;
-      if (curHash) {
-        for (var i = 0; i < links.length; i++) {
-          try {
-            var u = new URL(links[i].href, window.location.href);
-            if (u.pathname === curPath && u.hash === curHash) {
-              links.forEach(function (l) { l.classList.toggle('active', l === links[i]); });
-              return links[i];
-            }
-          } catch (_) {}
-        }
+      var exact = null;
+      var pathOnly = null;
+      for (var i = 0; i < links.length; i++) {
+        try {
+          var u = new URL(links[i].href, window.location.href);
+          if (u.pathname !== curPath) continue;
+          if (u.hash === curHash) { exact = links[i]; break; }
+          if (!u.hash && !pathOnly) pathOnly = links[i];
+        } catch (_) {}
+      }
+      var best = exact || pathOnly;
+      if (best) {
+        links.forEach(function (l) {
+          var on = l === best;
+          l.classList.toggle('active', on);
+          if (on) l.setAttribute('aria-current', 'page');
+          else l.removeAttribute('aria-current');
+        });
+        return best;
       }
       return $('a.active', nav);
     }
@@ -359,8 +368,20 @@ header('X-Content-Type-Options: nosniff');
 
       var matched = exact || pathOnly;
       if (matched) {
-        links.forEach(function (a) { a.classList.toggle('active', a === matched); });
+        links.forEach(function (a) {
+          var on = a === matched;
+          a.classList.toggle('active', on);
+          if (on) a.setAttribute('aria-current', 'page');
+          else a.removeAttribute('aria-current');
+        });
         positionPill(true);
+      } else {
+        links.forEach(function (a) {
+          a.classList.remove('active');
+          a.removeAttribute('aria-current');
+        });
+        lastLink = null;
+        pill.classList.remove('is-ready', 'is-moving');
       }
     }
 
@@ -387,6 +408,8 @@ header('X-Content-Type-Options: nosniff');
         var oldA = oldLinks[i];
         var newA = newLinks[i];
         oldA.classList.toggle('active', newA.classList.contains('active'));
+        if (newA.hasAttribute('aria-current')) oldA.setAttribute('aria-current', newA.getAttribute('aria-current') || 'page');
+        else oldA.removeAttribute('aria-current');
         var oldBadge = $('.count', oldA);
         var newBadge = $('.count', newA);
         if (newBadge && oldBadge) {
@@ -2527,6 +2550,11 @@ header('X-Content-Type-Options: nosniff');
     return m ? (m.getAttribute('content') || '') : '';
   }
 
+  function getCspNonce() {
+    var m = $('meta[name="csp-nonce"]');
+    return m ? (m.getAttribute('content') || '') : '';
+  }
+
   function isSafeRelUrl(u) {
     return typeof u === 'string' && u.charAt(0) === '/' && u.charAt(1) !== '/';
   }
@@ -3136,6 +3164,8 @@ header('X-Content-Type-Options: nosniff');
         return;
       }
       var s = document.createElement('script');
+      var nonce = src ? oldScript.getAttribute('nonce') : (getCspNonce() || oldScript.getAttribute('nonce'));
+      if (nonce) s.setAttribute('nonce', nonce);
       if (src) s.src = src;
       else s.textContent = oldScript.textContent;
       oldScript.parentNode.replaceChild(s, oldScript);
@@ -3491,6 +3521,126 @@ header('X-Content-Type-Options: nosniff');
     });
   }
 
+  function initAutoSubmit(root) {
+    $all('[data-auto-submit]', root || document).forEach(function (el) {
+      if (el.dataset.autoSubmitBound) return;
+      el.dataset.autoSubmitBound = '1';
+      el.addEventListener('change', function () {
+        var form = el.form;
+        if (!form) return;
+        if (form.requestSubmit) form.requestSubmit();
+        else form.submit();
+      });
+    });
+  }
+
+  function initNotifReadLinks(root) {
+    $all('a[data-notif-read]', root || document).forEach(function (link) {
+      if (link.dataset.notifReadBound) return;
+      link.dataset.notifReadBound = '1';
+      link.addEventListener('click', function () {
+        var id = parseInt(link.getAttribute('data-notif-read') || '0', 10);
+        if (!id) return;
+        fetch(appUrl('/api/notifications_read.php'), {
+          method: 'POST',
+          credentials: 'same-origin',
+          keepalive: true,
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'fetch',
+            'X-CSRF-Token': getCsrfToken(),
+          },
+          body: JSON.stringify({ id: id }),
+        }).catch(function () {});
+      });
+    });
+  }
+
+  function initSosPage() {
+    var form = document.getElementById('sos-form');
+    var modal = document.querySelector('#main #sos-modal') || document.getElementById('sos-modal');
+    if (!form || !modal || form.dataset.sosInit) return;
+    form.dataset.sosInit = '1';
+    $all('#sos-modal').forEach(function (oldModal) {
+      if (oldModal !== modal && oldModal.parentNode) oldModal.parentNode.removeChild(oldModal);
+    });
+
+    var typeIn = document.getElementById('sos-type');
+    var latIn = document.getElementById('sos-lat');
+    var lngIn = document.getElementById('sos-lng');
+    var gps = document.getElementById('gps');
+    var gpsText = document.getElementById('gps-text');
+    var arc = document.getElementById('sos-arc');
+    var secs = document.getElementById('sos-secs');
+    var what = document.getElementById('sos-what');
+    var TOTAL = 5, CIRC = 276.5, left = TOTAL, timer = null, sent = false;
+
+    document.body.appendChild(modal);
+
+    function gpsState(state, text) {
+      gps.setAttribute('data-state', state);
+      gpsText.textContent = text;
+    }
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(function (p) {
+        latIn.value = p.coords.latitude.toFixed(7);
+        lngIn.value = p.coords.longitude.toFixed(7);
+        gpsState('ok', 'Location found. It will be sent with your SOS.');
+      }, function () {
+        gpsState('fail', 'Location not available. Your home address will be sent instead.');
+      }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+    } else {
+      gpsState('fail', 'Location not supported. Your home address will be sent instead.');
+    }
+
+    function stop() {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+    }
+    function send() {
+      if (sent) return;
+      sent = true;
+      stop();
+      form.submit();
+    }
+
+    function start(type, label) {
+      stop();
+      typeIn.value = type;
+      what.textContent = label;
+      left = TOTAL;
+      secs.textContent = left;
+      arc.style.transition = 'none';
+      arc.style.strokeDashoffset = '0';
+      void arc.getBoundingClientRect();
+      arc.style.transition = '';
+      arc.style.strokeDashoffset = String(CIRC / TOTAL);
+      timer = setInterval(function () {
+        left -= 1;
+        secs.textContent = Math.max(left, 0);
+        if (left <= 0) {
+          send();
+          return;
+        }
+        arc.style.strokeDashoffset = String(CIRC * (TOTAL - left + 1) / TOTAL);
+      }, 1000);
+    }
+
+    $all('.sos-tile').forEach(function (tile) {
+      tile.addEventListener('click', function () {
+        start(tile.getAttribute('data-type'), tile.getAttribute('data-label'));
+      });
+    });
+    var nowBtn = document.getElementById('sos-now');
+    if (nowBtn) nowBtn.addEventListener('click', send);
+
+    new MutationObserver(function () {
+      if (!modal.classList.contains('is-open')) stop();
+    }).observe(modal, { attributes: true, attributeFilter: ['class'] });
+  }
+
   function initPage(isSwap) {
     syncThemeUi();
     closeActiveSelect(false);
@@ -3507,6 +3657,9 @@ header('X-Content-Type-Options: nosniff');
     ensureLeaflet(initMaps);
     initAddressAutocomplete(document);
     initPhPhoneInputs(document);
+    initAutoSubmit(document);
+    initNotifReadLinks(document);
+    initSosPage();
     var autoModal = $('.modal[data-modal-autoopen]');
     if (autoModal) openModal(autoModal);
   }

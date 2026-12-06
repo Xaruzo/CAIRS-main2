@@ -16,6 +16,7 @@ $vols = pdo()->query(
      ORDER BY u.full_name ASC"
 )->fetchAll();
 
+$volunteerCapacity = (int) setting('volunteer_capacity', '0');
 $errors = [];
 $old = [
     'volunteer_id' => '',
@@ -50,6 +51,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if (!$volObj) {
         $errors[] = 'Choose an active volunteer to send.';
+    } elseif ($volunteerCapacity > 0 && (int) $volObj['active_jobs'] >= $volunteerCapacity) {
+        $errors[] = $volObj['full_name'] . ' is already at capacity (' . (int) $volObj['active_jobs'] . '/' . $volunteerCapacity . ' active). Resolve a job first or raise the limit in Settings.';
     }
 
     $catObj = null;
@@ -65,6 +68,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($old['title'] === '') {
         $errors[] = 'Enter a short title or task for the responder.';
+    }
+    if (mb_strlen($old['title']) > 150) {
+        $errors[] = 'Title must be 150 characters or fewer.';
+    }
+    if (mb_strlen($old['location']) > 255) {
+        $errors[] = 'Location must be 255 characters or fewer.';
+    }
+    if (mb_strlen($old['description']) > 2000) {
+        $errors[] = 'Instructions must be 2,000 characters or fewer.';
     }
     if (!in_array($old['priority'], ['low', 'medium', 'high'], true)) {
         $old['priority'] = 'high';
@@ -210,7 +222,7 @@ require __DIR__ . '/../includes/header.php';
         <option value="">Choose an active volunteer</option>
         <?php foreach ($vols as $v): ?>
           <option value="<?= (int) $v['id'] ?>" <?= $old['volunteer_id'] === (string) $v['id'] ? 'selected' : '' ?>>
-            <?= e($v['full_name']) ?> (<?= (int) $v['active_jobs'] ?> active)
+            <?= e($v['full_name']) ?> (<?= (int) $v['active_jobs'] ?> active<?= $volunteerCapacity > 0 ? '/' . $volunteerCapacity : '' ?>)
           </option>
         <?php endforeach; ?>
       </select>

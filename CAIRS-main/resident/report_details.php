@@ -10,6 +10,31 @@ if (!$r || (int) $r['resident_id'] !== (int) $user['id']) {
     redirectTo('resident/my_reports.php');
 }
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrfCheckOrDie();
+    if ((string) ($_POST['action'] ?? '') === 'comment') {
+        $comment = trim((string) ($_POST['comment'] ?? ''));
+        $len = mb_strlen($comment);
+        if ($len < 2) {
+            setFlash('Write a short follow-up before posting.', 'error');
+        } elseif ($len > 1000) {
+            setFlash('Follow-ups must be 1,000 characters or fewer.', 'error');
+        } else {
+            logUpdate((int) $r['id'], (int) $user['id'], 'comment', $comment);
+            $snippet = mb_substr($comment, 0, 140) . ($len > 140 ? '...' : '');
+            if (!empty($r['volunteer_id'])) {
+                notify((int) $r['volunteer_id'], (int) $r['id'], 'Resident follow-up on ' . refNo($r['id']) . ': ' . $snippet);
+            }
+            $admins = pdo()->query("SELECT id FROM users WHERE role = 'admin' AND status = 'active'")->fetchAll();
+            foreach ($admins as $a) {
+                notify((int) $a['id'], (int) $r['id'], 'Resident follow-up on ' . refNo($r['id']) . ': ' . $snippet);
+            }
+            setFlash('Follow-up added to ' . refNo($r['id']) . '.');
+            redirectTo('resident/report_details.php?id=' . (int) $r['id']);
+        }
+    }
+}
+
 $title = refNo($r['id']);
 require __DIR__ . '/../includes/header.php';
 ?>
@@ -39,6 +64,19 @@ require __DIR__ . '/../includes/header.php';
     <?php if (!empty($r['photo'])): ?><img class="photo" src="<?= BASE_URL ?>/assets/uploads/<?= e($r['photo']) ?>" alt="Photo attached to the report"><?php endif; ?>
     <?= renderMapView($r) ?>
   </div>
-  <div class="card"><h2>Progress</h2><?= renderTimeline((int) $r['id']) ?></div>
+  <div>
+    <div class="card"><h2>Progress</h2><?= renderTimeline((int) $r['id']) ?></div>
+    <div class="card">
+      <h2>Add a follow-up</h2>
+      <p class="muted">Share new details or ask for an update. Responders and the barangay admin will see it.</p>
+      <form method="post">
+        <?= csrfField() ?>
+        <input type="hidden" name="action" value="comment">
+        <label for="followup">Your follow-up</label>
+        <textarea id="followup" name="comment" maxlength="1000" required style="min-height:100px" placeholder="e.g. The situation worsened after the rain..."></textarea>
+        <p style="margin-top:14px"><button class="btn" type="submit"><?= icon('bell', 15) ?> Post follow-up</button></p>
+      </form>
+    </div>
+  </div>
 </div>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

@@ -41,7 +41,7 @@ require __DIR__ . '/../includes/header.php';
 </div>
 <form class="filters filters-compact" method="get">
   <div class="filter-field">
-    <select name="status" onchange="this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit()" aria-label="Filter by status">
+    <select name="status" data-auto-submit aria-label="Filter by status">
       <option value="">All statuses</option>
       <?php foreach (['pending','assigned','in_progress','resolved','rejected'] as $s): ?>
         <option value="<?= $s ?>" <?= $status === $s ? 'selected' : '' ?>><?= e(statusLabel($s)) ?></option>

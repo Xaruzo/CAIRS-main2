@@ -3,6 +3,30 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../config/database.php';
 
+function cspNonce(): string
+{
+    static $nonce = null;
+    if ($nonce === null) {
+        $nonce = base64_encode(random_bytes(18));
+    }
+    return $nonce;
+}
+
+if (!headers_sent()) {
+    header('X-Content-Type-Options: nosniff');
+    header('X-Frame-Options: SAMEORIGIN');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+    header(
+        "Content-Security-Policy: default-src 'self'; "
+        . "script-src 'self' 'nonce-" . cspNonce() . "' https://cdnjs.cloudflare.com; "
+        . "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; "
+        . "font-src 'self' data: https://fonts.gstatic.com; "
+        . "img-src 'self' data: blob: https:; "
+        . "connect-src 'self' https://nominatim.openstreetmap.org https://get.geojs.io https://ipwho.is; "
+        . "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+    );
+}
+
 function e($str): string
 {
     return htmlspecialchars((string) ($str ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -746,6 +770,7 @@ function fetchReport(int $id): ?array
         'SELECT r.*, COALESCE(c.name, "Other") AS category,
                 COALESCE(res.full_name, "Unknown") AS resident_name,
                 COALESCE(res.phone, "") AS resident_phone,
+                res.role AS resident_role,
                 vol.full_name AS volunteer_name
          FROM reports r
          LEFT JOIN categories c ON c.id = r.category_id

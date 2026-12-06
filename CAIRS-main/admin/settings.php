@@ -44,6 +44,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirectTo('admin/settings.php');
     }
 
+    if ($action === 'dispatch') {
+        $cap = (int) ($_POST['volunteer_capacity'] ?? 0);
+        if ($cap < 0 || $cap > 100) {
+            setFlash('Volunteer capacity must be between 0 and 100 (0 = unlimited).', 'error');
+        } else {
+            setSetting('volunteer_capacity', (string) $cap);
+            setFlash('Dispatch workload rules updated.');
+        }
+        redirectTo('admin/settings.php');
+    }
+
     if ($action === 'hotlines') {
         $hotKeys = [
             'emergency_hotline' => 'Emergency hotline',
@@ -124,6 +135,7 @@ $brgyName = setting('barangay_name', 'Barangay Victoria, Tago, Surigao del Sur')
 $contactPhone = fmtPhDisplay(setting('contact_phone'));
 $mapLat = setting('map_lat', '9.0349');
 $mapLng = setting('map_lng', '126.2105');
+$volunteerCapacity = (int) setting('volunteer_capacity', '0');
 $hotlineVals = [
     fmtPhDisplay(setting('emergency_hotline', '911')),
     fmtPhDisplay(setting('hotline_fire')),
@@ -140,7 +152,7 @@ require __DIR__ . '/../includes/header.php';
   <div class="settings-hero-copy">
     <div class="settings-kicker"><?= icon('sliders', 15) ?><span>System &amp; Barangay Configuration</span></div>
     <h1>Settings</h1>
-    <p class="settings-hero-sub">Configure barangay identity, dispatch map coordinates, emergency hotlines, and admin security.</p>
+    <p class="settings-hero-sub">Configure barangay identity, dispatch map coordinates, emergency hotlines, volunteer workload rules, and admin security.</p>
   </div>
   <nav class="settings-nav" aria-label="Settings sections">
     <button type="button" class="settings-nav-btn is-active" data-settings-tab="all" aria-current="true"><?= icon('grid', 15) ?><span>All sections</span></button>
@@ -148,6 +160,7 @@ require __DIR__ . '/../includes/header.php';
     <button type="button" class="settings-nav-btn" data-settings-tab="site" aria-current="false"><?= icon('globe', 15) ?><span>System Identity</span></button>
     <button type="button" class="settings-nav-btn" data-settings-tab="map" aria-current="false"><?= icon('pin', 15) ?><span>Map Coordinates</span></button>
     <button type="button" class="settings-nav-btn" data-settings-tab="hotlines" aria-current="false"><?= icon('phone', 15) ?><span>Emergency Hotlines</span></button>
+    <button type="button" class="settings-nav-btn" data-settings-tab="dispatch" aria-current="false"><?= icon('radar', 15) ?><span>Dispatch Rules</span></button>
     <button type="button" class="settings-nav-btn" data-settings-tab="security" aria-current="false"><?= icon('lock', 15) ?><span>Admin Security</span></button>
   </nav>
 </header>
@@ -357,6 +370,31 @@ require __DIR__ . '/../includes/header.php';
         <div class="setting-foot">
           <span class="setting-foot-note">All valid numbers render as tap-to-call buttons on mobile.</span>
           <button class="btn" type="submit">Save hotlines</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card setting-card" data-settings-panel="dispatch">
+      <div class="setting-head">
+        <div class="setting-head-title">
+          <span class="setting-head-ic"><?= icon('radar', 19) ?></span>
+          <div>
+            <h2>Dispatch Workload Rules</h2>
+            <p>Cap how many active jobs each volunteer can hold at once. Set 0 to allow unlimited assignments.</p>
+          </div>
+        </div>
+        <span class="setting-tag<?= $volunteerCapacity > 0 ? ' is-on' : '' ?>"><?= $volunteerCapacity > 0 ? $volunteerCapacity . ' active job limit' : 'Unlimited' ?></span>
+      </div>
+      <form method="post">
+        <?= csrfField() ?><input type="hidden" name="action" value="dispatch">
+        <div class="setting-body">
+          <label for="volunteer_capacity">Maximum active assignments per volunteer</label>
+          <input type="number" id="volunteer_capacity" name="volunteer_capacity" min="0" max="100" step="1" value="<?= $volunteerCapacity ?>" required>
+          <p class="muted" style="margin-top:8px">Counts assigned and in-progress reports. Pin &amp; Dispatch and the report assignment panel will block a volunteer who is already at the limit.</p>
+        </div>
+        <div class="setting-foot">
+          <span class="setting-foot-note">0 = unlimited. Applies to all administrators.</span>
+          <button class="btn" type="submit">Save dispatch rules</button>
         </div>
       </form>
     </section>

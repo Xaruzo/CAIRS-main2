@@ -101,7 +101,7 @@ require __DIR__ . '/includes/header.php';
               </div>
             </div>
             <div class="auth-field">
-              <div class="auth-label-row"><label for="password">Password</label></div>
+              <div class="auth-label-row"><label for="password">Password</label><a class="auth-forgot" href="<?= BASE_URL ?>/forgot_password.php">Forgot password?</a></div>
               <div class="pm-input-ic pm-pw-ic">
                 <?= icon('lock', 16) ?>
                 <input type="password" id="password" name="password" placeholder="Enter your password" required autocomplete="current-password">
