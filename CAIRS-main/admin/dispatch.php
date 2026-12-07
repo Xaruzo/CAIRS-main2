@@ -99,8 +99,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             : 'Dispatched to pinned coordinates by ' . $user['full_name'] . '.';
 
         $stmt = pdo()->prepare(
-            'INSERT INTO reports (resident_id, category_id, volunteer_id, title, description, location, latitude, longitude, photo, priority, status, is_sos)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, 0)'
+            'INSERT INTO reports (resident_id, category_id, volunteer_id, title, description, location, latitude, longitude, location_source, photo, priority, status, is_sos)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, "map", NULL, ?, ?, 0)'
         );
         $stmt->execute([
             $uid,

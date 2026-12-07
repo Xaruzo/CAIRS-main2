@@ -37,6 +37,8 @@ CREATE TABLE IF NOT EXISTS `reports` (
   `location` VARCHAR(255) NOT NULL,
   `latitude` DECIMAL(10,7) NULL,
   `longitude` DECIMAL(10,7) NULL,
+  `location_source` ENUM('gps', 'map', 'home', 'manual') NULL,
+  `location_accuracy` INT UNSIGNED NULL,
   `photo` VARCHAR(120) NULL,
   `priority` ENUM('low', 'medium', 'high') NOT NULL DEFAULT 'medium',
   `status` ENUM('pending', 'assigned', 'in_progress', 'resolved', 'rejected') NOT NULL DEFAULT 'pending',

@@ -54,7 +54,7 @@ require __DIR__ . '/../includes/header.php';
     <dl class="info">
       <dt>Reference</dt><dd><?= refNo($r['id']) ?></dd>
       <dt>Category</dt><dd><?= e($r['category']) ?></dd>
-      <dt>Location</dt><dd><?= e($r['location']) ?></dd>
+      <dt>Location</dt><dd><?= e($r['location']) ?> <?= locationBadge($r['location_source'] ?? null) ?></dd>
       <dt>Priority</dt><dd><?= prio($r['priority']) ?></dd>
       <dt>Assigned to</dt><dd><?= !empty($r['volunteer_name']) ? e($r['volunteer_name']) : '<span class="muted">Not assigned yet</span>' ?></dd>
       <dt>Filed</dt><dd><?= e(fmtDate($r['created_at'])) ?></dd>

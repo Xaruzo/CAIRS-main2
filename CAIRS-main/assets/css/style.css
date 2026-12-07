@@ -368,6 +368,10 @@ td a{font-weight:600}
 .p-high{background:#fef2f2;border-color:#fecaca;color:#b91c1c}
 .p-medium{background:#fff7ed;border-color:#fed7aa;color:#9a3412}
 .p-low{background:#f8fafc;border-color:#cbd5e1;color:#1e293b}
+.l-gps{background:#ecfdf5;border-color:#a7f3d0;color:#065f46}
+.l-map{background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8}
+.l-home{background:#fffbeb;border-color:#fde68a;color:#92400e}
+.l-manual{background:#f8fafc;border-color:#cbd5e1;color:#1e293b}
 html[data-theme="dark"] .s-pending{background:rgba(245,158,11,.15);border-color:rgba(251,191,36,.35);color:#fcd34d}
 html[data-theme="dark"] .s-assigned{background:rgba(59,130,246,.16);border-color:rgba(96,165,250,.35);color:#93c5fd}
 html[data-theme="dark"] .s-in_progress{background:rgba(99,102,241,.18);border-color:rgba(129,140,248,.35);color:#a5b4fc}
@@ -376,6 +380,10 @@ html[data-theme="dark"] .s-rejected{background:rgba(239,68,68,.16);border-color:
 html[data-theme="dark"] .p-high{background:rgba(239,68,68,.16);border-color:rgba(248,113,113,.35);color:#fca5a5}
 html[data-theme="dark"] .p-medium{background:rgba(245,158,11,.15);border-color:rgba(251,191,36,.35);color:#fdba74}
 html[data-theme="dark"] .p-low{background:rgba(148,163,184,.14);border-color:rgba(148,163,184,.3);color:#cbd5e1}
+html[data-theme="dark"] .l-gps{background:rgba(16,185,129,.16);border-color:rgba(52,211,153,.35);color:#6ee7b7}
+html[data-theme="dark"] .l-map{background:rgba(59,130,246,.16);border-color:rgba(96,165,250,.35);color:#93c5fd}
+html[data-theme="dark"] .l-home{background:rgba(245,158,11,.15);border-color:rgba(251,191,36,.35);color:#fcd34d}
+html[data-theme="dark"] .l-manual{background:rgba(148,163,184,.14);border-color:rgba(148,163,184,.3);color:#cbd5e1}
 .s-pending::after,.p-high::after{display:none}
 .s-comment{background:#f1f5f9;border-color:#cbd5e1;color:#334155}
 html[data-theme="dark"] .s-comment{background:rgba(148,163,184,.14);border-color:rgba(148,163,184,.3);color:#cbd5e1}
@@ -1005,6 +1013,13 @@ html[data-theme="dark"] .gps[data-state=fail]{color:#fca5a5}
 html[data-theme="dark"] .sos-tile{border-color:rgba(248,113,113,.32)}
 html[data-theme="dark"] .sos-tile:hover,html[data-theme="dark"] .sos-tile:focus-visible{background:rgba(239,68,68,.14);border-color:var(--danger)}
 .sos-call{margin-top:22px}
+.sos-loc{margin-top:16px;padding:20px;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface)}
+.sos-loc h2{margin-bottom:4px}
+.sos-loc > .muted{margin:0 0 14px;max-width:72ch}
+.sos-loc .map-card{margin-top:0;margin-bottom:0}
+.sos-loc .map{height:260px}
+.sos-loc label{margin-top:14px}
+.sos-send-loc{margin-top:10px;font-weight:600}
 .sos-dialog{text-align:center}
 .sos-dialog .modal-actions{justify-content:center}
 .sos-count{position:relative;width:124px;height:124px;margin:0 auto 14px}

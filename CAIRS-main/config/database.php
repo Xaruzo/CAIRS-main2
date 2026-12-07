@@ -121,7 +121,7 @@ function ensureSchema(PDO $pdo): void
     try {
         $stmt = $pdo->query("SELECT v FROM settings WHERE k = 'schema_version' LIMIT 1");
         $ver = $stmt ? (string) $stmt->fetchColumn() : '';
-        if ($ver === '5') {
+        if ($ver === '6') {
             return;
         }
     } catch (Throwable $e) {
@@ -139,6 +139,20 @@ function ensureSchema(PDO $pdo): void
         foreach (splitSqlStatements($sql) as $statement) {
             $pdo->exec($statement);
         }
+    }
+
+    try {
+        $reportCols = [];
+        foreach ($pdo->query('SHOW COLUMNS FROM reports')->fetchAll() as $col) {
+            $reportCols[(string) $col['Field']] = true;
+        }
+        if (!isset($reportCols['location_source'])) {
+            $pdo->exec("ALTER TABLE reports ADD COLUMN location_source ENUM('gps', 'map', 'home', 'manual') NULL AFTER longitude");
+        }
+        if (!isset($reportCols['location_accuracy'])) {
+            $pdo->exec('ALTER TABLE reports ADD COLUMN location_accuracy INT UNSIGNED NULL AFTER location_source');
+        }
+    } catch (Throwable $e) {
     }
 
     try {
@@ -179,7 +193,7 @@ function ensureSchema(PDO $pdo): void
 
     ensureDemoAccounts($pdo);
     $stmt = $pdo->prepare('INSERT INTO settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)');
-    $stmt->execute(['schema_version', '5']);
+    $stmt->execute(['schema_version', '6']);
 }
 
 function splitSqlStatements(string $sql): array

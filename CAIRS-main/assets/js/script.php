@@ -1246,9 +1246,13 @@ header('X-Content-Type-Options: nosniff');
         savedNodes.forEach(function (n) { btn.appendChild(n); });
       }
 
-      function finishOk(lat, lng, approximate, areaLabel) {
+      function finishOk(lat, lng, approximate, areaLabel, accuracy) {
         restoreBtn();
-        onFound(lat, lng, { approximate: !!approximate, label: areaLabel || '' });
+        onFound(lat, lng, {
+          approximate: !!approximate,
+          label: areaLabel || '',
+          accuracy: (accuracy === null || accuracy === undefined || isNaN(accuracy)) ? null : Number(accuracy)
+        });
         if (!approximate) {
           showToast('Location pinned.', 'success', 3500);
         }
@@ -1280,7 +1284,7 @@ header('X-Content-Type-Options: nosniff');
       }
 
       function handleGpsOk(pos) {
-        finishOk(pos.coords.latitude, pos.coords.longitude, false, '');
+        finishOk(pos.coords.latitude, pos.coords.longitude, false, '', pos.coords.accuracy);
       }
 
       navigator.geolocation.getCurrentPosition(handleGpsOk, function (err) {
@@ -1610,10 +1614,21 @@ header('X-Content-Type-Options: nosniff');
       var pin = null;
       var latInput = document.getElementById('latitude');
       var lngInput = document.getElementById('longitude');
+      var locSourceInput = document.getElementById('location-source');
+      var locAccuracyInput = document.getElementById('location-accuracy');
       var repLocInput = document.getElementById('location');
       var repLastAuto = '';
       var repRevGeo = createReverseGeocoder();
       attachMapLifecycle(picker, pickMap, addTiles(pickMap));
+
+      var markLocSource = function (src, accuracy) {
+        if (locSourceInput) locSourceInput.value = src;
+        if (locAccuracyInput) {
+          locAccuracyInput.value = (src === 'gps' && accuracy !== null && accuracy !== undefined && !isNaN(accuracy))
+            ? String(Math.round(Number(accuracy)))
+            : '';
+        }
+      };
 
       var applyAutoRepPlace = function (label) {
         if (!repLocInput || !label) return;
@@ -1624,35 +1639,48 @@ header('X-Content-Type-Options: nosniff');
         }
       };
 
-      var setPin = function (lat, lng, resolvePlace) {
+      var setPin = function (lat, lng, resolvePlace, source, accuracy) {
         if (pin) {
           pin.setLatLng([lat, lng]);
         } else {
           pin = L.marker([lat, lng], { draggable: true }).addTo(pickMap);
           pin.on('dragend', function () {
             var pos = pin.getLatLng();
-            setPin(pos.lat, pos.lng, true);
+            setPin(pos.lat, pos.lng, true, 'map');
           });
         }
         latInput.value = lat.toFixed(7);
         lngInput.value = lng.toFixed(7);
+        if (source) markLocSource(source, accuracy);
         if (resolvePlace) repRevGeo.lookup(lat, lng, applyAutoRepPlace);
       };
-      if (picker.dataset.pin === '1') setPin(centerOf(picker)[0], centerOf(picker)[1], false);
-      pickMap.on('click', function (e) { setPin(e.latlng.lat, e.latlng.lng, true); });
+      var preLat = parseFloat(latInput.value);
+      var preLng = parseFloat(lngInput.value);
+      if (picker.dataset.pin === '1') {
+        setPin(centerOf(picker)[0], centerOf(picker)[1], false);
+      } else if (!isNaN(preLat) && !isNaN(preLng)) {
+        setPin(preLat, preLng, false);
+      }
+      pickMap.on('click', function (e) { setPin(e.latlng.lat, e.latlng.lng, true, 'map'); });
 
       attachMapSearch(picker, pickMap, function (lat, lng, placeLabel) {
         repRevGeo.cancel();
-        setPin(lat, lng, false);
+        setPin(lat, lng, false, 'map');
         pickMap.setView([lat, lng], 17);
         applyAutoRepPlace(placeLabel);
       });
       picker._setAutocompletePin = function (lat, lng, placeLabel) {
         if (isNaN(lat) || isNaN(lng)) return;
         repRevGeo.cancel();
-        setPin(lat, lng, false);
+        setPin(lat, lng, false, 'map');
         pickMap.setView([lat, lng], 17);
         if (placeLabel) repLastAuto = placeLabel;
+      };
+      picker._setExternalPin = function (lat, lng) {
+        if (isNaN(lat) || isNaN(lng)) return;
+        repRevGeo.cancel();
+        setPin(lat, lng, false);
+        pickMap.setView([lat, lng], 17);
       };
 
       var locate = document.getElementById('locate');
@@ -1661,7 +1689,7 @@ header('X-Content-Type-Options: nosniff');
       if (locate) locate.addEventListener('click', function () {
         requestCurrentLocation(locate, function (lat, lng, meta) {
           var approximate = !!(meta && meta.approximate);
-          setPin(lat, lng, !approximate);
+          setPin(lat, lng, !approximate, approximate ? 'map' : 'gps', meta ? meta.accuracy : null);
           if (approximate) {
             applyAutoRepPlace('Approximate area: ' + (meta.label || 'network location'));
             if (locateNote) {
@@ -3566,8 +3594,12 @@ header('X-Content-Type-Options: nosniff');
     });
 
     var typeIn = document.getElementById('sos-type');
-    var latIn = document.getElementById('sos-lat');
-    var lngIn = document.getElementById('sos-lng');
+    var latIn = document.getElementById('latitude');
+    var lngIn = document.getElementById('longitude');
+    var sourceIn = document.getElementById('location-source');
+    var accIn = document.getElementById('location-accuracy');
+    var picker = document.getElementById('map-picker');
+    var sendLoc = document.getElementById('sos-send-loc');
     var gps = document.getElementById('gps');
     var gpsText = document.getElementById('gps-text');
     var arc = document.getElementById('sos-arc');
@@ -3581,16 +3613,46 @@ header('X-Content-Type-Options: nosniff');
       gps.setAttribute('data-state', state);
       gpsText.textContent = text;
     }
+
+    function syncLocationSummary() {
+      if (!sendLoc) return;
+      var src = sourceIn ? sourceIn.value : 'home';
+      if (src === 'gps') {
+        var acc = accIn && accIn.value !== '' ? ' (\u00b1' + Math.round(Number(accIn.value)) + ' m)' : '';
+        sendLoc.textContent = 'Sending your live GPS location' + acc + '.';
+      } else if (src === 'map') {
+        sendLoc.textContent = 'Sending the map pin you placed.';
+      } else {
+        sendLoc.textContent = 'Sending your home address (approximate).';
+      }
+    }
+
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(function (p) {
+        if (sourceIn && sourceIn.value === 'map') {
+          gpsState('ok', 'GPS is available, but the map pin you placed will be sent.');
+          syncLocationSummary();
+          return;
+        }
         latIn.value = p.coords.latitude.toFixed(7);
         lngIn.value = p.coords.longitude.toFixed(7);
-        gpsState('ok', 'Location found. It will be sent with your SOS.');
+        if (sourceIn) sourceIn.value = 'gps';
+        if (accIn) accIn.value = p.coords.accuracy ? String(Math.round(p.coords.accuracy)) : '';
+        if (picker && picker._setExternalPin) picker._setExternalPin(p.coords.latitude, p.coords.longitude);
+        var accText = p.coords.accuracy ? ' (\u00b1' + Math.round(p.coords.accuracy) + ' m)' : '';
+        gpsState('ok', 'Live GPS location found' + accText + '. Tap the map to adjust if needed.');
+        syncLocationSummary();
       }, function () {
-        gpsState('fail', 'Location not available. Your home address will be sent instead.');
+        if (sourceIn && sourceIn.value === 'map') {
+          gpsState('fail', 'GPS unavailable. Your map pin will be sent instead.');
+        } else {
+          gpsState('fail', 'GPS unavailable. Tap the map to mark where you are - otherwise your home address is sent as approximate.');
+        }
+        syncLocationSummary();
       }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
     } else {
-      gpsState('fail', 'Location not supported. Your home address will be sent instead.');
+      gpsState('fail', 'GPS not supported. Tap the map to mark where you are - otherwise your home address is sent as approximate.');
+      syncLocationSummary();
     }
 
     function stop() {
@@ -3610,6 +3672,7 @@ header('X-Content-Type-Options: nosniff');
       stop();
       typeIn.value = type;
       what.textContent = label;
+      syncLocationSummary();
       left = TOTAL;
       secs.textContent = left;
       arc.style.transition = 'none';

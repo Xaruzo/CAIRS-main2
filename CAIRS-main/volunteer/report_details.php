@@ -85,7 +85,7 @@ require __DIR__ . '/../includes/header.php';
       <dl class="info">
         <dt>Reference</dt><dd><?= refNo($r['id']) ?></dd>
         <dt>Category</dt><dd><?= e($r['category']) ?></dd>
-        <dt>Location</dt><dd><?= e($r['location']) ?></dd>
+        <dt>Location</dt><dd><?= e($r['location']) ?> <?= locationBadge($r['location_source'] ?? null) ?></dd>
         <dt>Priority</dt><dd><?= prio($r['priority']) ?></dd>
         <dt>Reported by</dt><dd><?= e($r['resident_name']) ?><?php if (!empty($r['resident_phone'])): ?> <a class="tel-link" href="tel:<?= e(phTelHref((string) $r['resident_phone'])) ?>"><?= icon('phone', 14) ?> <?= e(fmtPhDisplay((string) $r['resident_phone'])) ?></a><?php endif; ?></dd>
       </dl>

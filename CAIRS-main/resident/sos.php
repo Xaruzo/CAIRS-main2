@@ -46,6 +46,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $lng = null;
     }
 
+    $source = strtolower(trim((string) ($_POST['location_source'] ?? '')));
+    if (!in_array($source, ['gps', 'map', 'home'], true)) {
+        $source = $lat !== null ? 'map' : 'home';
+    }
+    if ($lat === null) {
+        $source = 'home';
+    }
+    $accuracy = null;
+    $rawAcc = $_POST['location_accuracy'] ?? '';
+    if ($source === 'gps' && $rawAcc !== '' && is_numeric($rawAcc)) {
+        $accuracy = max(0, min(100000, (int) round((float) $rawAcc)));
+    }
+    $landmark = trim((string) ($_POST['landmark'] ?? ''));
+    if ($landmark !== '') {
+        $landmark = mb_substr($landmark, 0, 120);
+    }
+
     [$label, $catName] = $types[$key];
     $catId = 0;
     $otherId = 0;
@@ -73,15 +90,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $home = $user['address'] ?: 'not provided';
-    $location = mb_substr($lat !== null ? "Sent from live GPS location (home: {$home})" : "No GPS. Home address: {$home}", 0, 255);
+    if ($source === 'gps') {
+        $location = 'Live GPS location' . ($accuracy !== null ? ' (±' . $accuracy . ' m)' : '') . ' - home: ' . $home;
+    } elseif ($source === 'map') {
+        $location = 'Map pin (' . number_format((float) $lat, 5) . ', ' . number_format((float) $lng, 5) . ') - home: ' . $home;
+    } else {
+        $location = 'Approximate - home address: ' . $home;
+    }
+    if ($landmark !== '') {
+        $location .= ' - Landmark: ' . $landmark;
+    }
+    $location = mb_substr($location, 0, 255);
     $titleText = "SOS: {$label}";
     $desc = 'EMERGENCY SOS sent by ' . ($user['full_name'] ?: 'Resident') . ". Type: {$label}. Contact number: " . (fmtPhDisplay($user['phone'] ?? '') ?: 'not provided') . '.';
 
     $stmt = pdo()->prepare(
-        'INSERT INTO reports (resident_id, category_id, title, description, location, latitude, longitude, priority, status, is_sos)
-         VALUES (?, ?, ?, ?, ?, ?, ?, "high", "pending", 1)'
+        'INSERT INTO reports (resident_id, category_id, title, description, location, latitude, longitude, location_source, location_accuracy, priority, status, is_sos)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, "high", "pending", 1)'
     );
-    $stmt->execute([$uid, $catId, $titleText, $desc, $location, $lat, $lng]);
+    $stmt->execute([$uid, $catId, $titleText, $desc, $location, $lat, $lng, $source, $accuracy]);
     $rid = (int) pdo()->lastInsertId();
 
     logUpdate($rid, $uid, 'pending', 'SOS alert sent by the resident.');
@@ -102,16 +129,14 @@ require __DIR__ . '/../includes/header.php';
   <div class="sos-pulse"><span></span><span></span><span></span><?= icon('siren', 44) ?></div>
   <div>
     <h1>Emergency SOS</h1>
-    <p class="muted">Tap the kind of emergency. You get 5 seconds to cancel, then the barangay admin and volunteers are alerted with your location.</p>
-    <p class="gps" id="gps" data-state="wait"><i></i><span id="gps-text">Finding your location...</span></p>
+    <p class="muted">Tap the kind of emergency. You get 5 seconds to cancel, then the barangay admin and volunteers are alerted with the best location available.</p>
+    <p class="gps" id="gps" data-state="wait" aria-live="polite"><i></i><span id="gps-text">Finding your location...</span></p>
   </div>
 </section>
 
 <form method="post" id="sos-form">
   <?= csrfField() ?>
   <input type="hidden" name="type" id="sos-type" value="">
-  <input type="hidden" name="latitude" id="sos-lat" value="">
-  <input type="hidden" name="longitude" id="sos-lng" value="">
   <div class="sos-grid">
     <?php foreach ($types as $key => [$label, $catName, $ic]): ?>
       <button type="button" class="sos-tile" data-type="<?= e($key) ?>" data-label="<?= e($label) ?>" data-modal-open="sos-modal">
@@ -119,6 +144,19 @@ require __DIR__ . '/../includes/header.php';
       </button>
     <?php endforeach; ?>
   </div>
+  <section class="sos-loc">
+    <h2>Location to send</h2>
+    <p class="muted">GPS is used automatically. If it is not available, tap the map to mark where you are - otherwise your saved home address is sent as an approximate location.</p>
+    <?= renderMapPicker('', '', [
+        'heading' => 'Adjust the spot (optional)',
+        'hint' => 'Tap the map or drag the pin',
+        'foot' => 'No pin or GPS? Your home address is sent as approximate.',
+    ]) ?>
+    <label for="sos-landmark">Nearest landmark or note (optional)</label>
+    <input id="sos-landmark" name="landmark" maxlength="120" placeholder="e.g. Near the covered court, Purok Pinya" autocomplete="off">
+    <input type="hidden" id="location-source" name="location_source" value="home">
+    <input type="hidden" id="location-accuracy" name="location_accuracy" value="">
+  </section>
 </form>
 
 <section class="card sos-call">
@@ -138,6 +176,7 @@ require __DIR__ . '/../includes/header.php';
     </div>
     <h3 id="sos-title">Sending SOS: <span id="sos-what"></span></h3>
     <p class="muted">Your alert goes out when the timer ends. Tap Cancel if this was a mistake.</p>
+    <p class="muted sos-send-loc" id="sos-send-loc" aria-live="polite"></p>
     <div class="modal-actions">
       <button type="button" class="btn ghost" data-modal-close>Cancel</button>
       <button type="button" class="btn danger" id="sos-now" data-autofocus>Send now</button>

@@ -29,6 +29,9 @@ Change these before using the system for real.
 
 ## Notes
 - The SOS page and "Use my current location" need GPS permission. Browsers only allow that on
-  `localhost` or HTTPS; on plain `http://192.168.x.x` it falls back to the resident's home address.
+  `localhost` or HTTPS; on plain `http://192.168.x.x`, the SOS page lets the resident drop a pin on
+  the map instead, and otherwise sends the saved home address labelled as an approximate location.
+- Reports store how the location was captured (`gps`, `map`, `home` or `manual`) plus GPS accuracy,
+  and the report details pages show it as a badge so responders know how precise it is.
 - `assets/uploads/` must be writable by the web server. Uploaded photos are not committed to git.
 - Five wrong logins from the same email or IP lock logging in for 10 minutes.

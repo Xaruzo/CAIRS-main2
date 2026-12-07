@@ -192,6 +192,27 @@ function prio(?string $p): string
     return '<span class="badge p-' . e($str) . '">' . e(ucfirst($str)) . '</span>';
 }
 
+function locationSourceMeta(?string $source): ?array
+{
+    $key = strtolower(trim((string) $source));
+    $map = [
+        'gps' => ['label' => 'Live GPS', 'class' => 'l-gps', 'hint' => 'Device GPS coordinates were recorded with this report.'],
+        'map' => ['label' => 'Map pin', 'class' => 'l-map', 'hint' => 'The location was pinned on the map by the resident.'],
+        'home' => ['label' => 'Home address (approx.)', 'class' => 'l-home', 'hint' => 'GPS was unavailable, so the saved home address was sent as an approximate location.'],
+        'manual' => ['label' => 'Address typed', 'class' => 'l-manual', 'hint' => 'The location was entered as text.'],
+    ];
+    return $map[$key] ?? null;
+}
+
+function locationBadge(?string $source): string
+{
+    $meta = locationSourceMeta($source);
+    if ($meta === null) {
+        return '';
+    }
+    return '<span class="badge ' . e($meta['class']) . '" title="' . e($meta['hint']) . '">' . e($meta['label']) . '</span>';
+}
+
 function homeFor(?string $role): string
 {
     $map = [
@@ -709,11 +730,15 @@ function mapCenter(): array
     ];
 }
 
-function renderMapPicker($lat = '', $lng = ''): string
+function renderMapPicker($lat = '', $lng = '', array $opts = []): string
 {
     $has = $lat !== '' && $lng !== '' && is_numeric($lat) && is_numeric($lng);
     [$cl, $cn] = $has ? [(float) $lat, (float) $lng] : mapCenter();
-    return mapAssets() . '<div class="map-card"><div class="map-head"><strong>Pin the location</strong><span class="legend"><span class="legend-item"><i class="dot tone-primary"></i>Click the map to drop a pin</span></span></div><div id="map-picker" class="map" data-lat="' . $cl . '" data-lng="' . $cn . '" data-pin="' . ($has ? 1 : 0) . '"></div><input type="hidden" id="latitude" name="latitude" value="' . e($has ? $lat : '') . '"><input type="hidden" id="longitude" name="longitude" value="' . e($has ? $lng : '') . '"><div class="map-foot"><button type="button" id="locate" class="btn ghost small">' . icon('pin', 15) . ' Use my current location</button><span class="muted">Defaulted to ' . e(setting('barangay_name', 'Barangay Victoria, Tago, Surigao del Sur')) . '. Drag pin to adjust.</span></div></div>';
+    $heading = (string) ($opts['heading'] ?? 'Pin the location');
+    $hint = (string) ($opts['hint'] ?? 'Click the map to drop a pin');
+    $locateLabel = (string) ($opts['locate_label'] ?? 'Use my current location');
+    $foot = (string) ($opts['foot'] ?? ('Defaulted to ' . setting('barangay_name', 'Barangay Victoria, Tago, Surigao del Sur') . '. Drag pin to adjust.'));
+    return mapAssets() . '<div class="map-card"><div class="map-head"><strong>' . e($heading) . '</strong><span class="legend"><span class="legend-item"><i class="dot tone-primary"></i>' . e($hint) . '</span></span></div><div id="map-picker" class="map" data-lat="' . $cl . '" data-lng="' . $cn . '" data-pin="' . ($has ? 1 : 0) . '"></div><input type="hidden" id="latitude" name="latitude" value="' . e($has ? $lat : '') . '"><input type="hidden" id="longitude" name="longitude" value="' . e($has ? $lng : '') . '"><div class="map-foot"><button type="button" id="locate" class="btn ghost small">' . icon('pin', 15) . ' ' . e($locateLabel) . '</button><span class="muted">' . e($foot) . '</span></div></div>';
 }
 
 function renderMapView(array $r): string

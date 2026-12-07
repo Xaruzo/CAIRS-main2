@@ -7,7 +7,7 @@ $uid = (int) $user['id'];
 
 $cats = pdo()->query('SELECT * FROM categories ORDER BY name ASC')->fetchAll();
 $errors = [];
-$old = ['category_id' => '', 'title' => '', 'description' => '', 'location' => '', 'latitude' => '', 'longitude' => ''];
+$old = ['category_id' => '', 'title' => '', 'description' => '', 'location' => '', 'latitude' => '', 'longitude' => '', 'location_source' => '', 'location_accuracy' => ''];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrfCheckOrDie();
@@ -18,6 +18,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'location' => trim((string) ($_POST['location'] ?? '')),
         'latitude' => trim((string) ($_POST['latitude'] ?? '')),
         'longitude' => trim((string) ($_POST['longitude'] ?? '')),
+        'location_source' => trim((string) ($_POST['location_source'] ?? '')),
+        'location_accuracy' => trim((string) ($_POST['location_accuracy'] ?? '')),
     ];
 
     $cat = null;
@@ -41,6 +43,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $lng = $hasLng ? (float) $old['longitude'] : null;
     if (($lat === null) !== ($lng === null) || ($lat !== null && (abs($lat) > 90 || abs($lng) > 180))) {
         $errors[] = 'The map pin is not valid. Click the map to place it again.';
+    }
+
+    $source = strtolower($old['location_source']);
+    if (!in_array($source, ['gps', 'map', 'manual'], true)) {
+        $source = $lat !== null && $lng !== null ? 'map' : 'manual';
+    }
+    if ($lat === null || $lng === null) {
+        $source = 'manual';
+    }
+    $accuracy = null;
+    if ($source === 'gps' && $old['location_accuracy'] !== '' && is_numeric($old['location_accuracy'])) {
+        $accuracy = max(0, min(100000, (int) round((float) $old['location_accuracy'])));
     }
 
     $photoFilename = null;
@@ -70,8 +84,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $stmt = pdo()->prepare(
-            'INSERT INTO reports (resident_id, category_id, title, description, location, latitude, longitude, photo, priority, status, is_sos)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)'
+            'INSERT INTO reports (resident_id, category_id, title, description, location, latitude, longitude, location_source, location_accuracy, photo, priority, status, is_sos)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)'
         );
         $stmt->execute([
             $uid,
@@ -81,6 +95,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $old['location'],
             $lat,
             $lng,
+            $source,
+            $accuracy,
             $photoFilename,
             defaultPriority($cat['name']),
             'pending',
@@ -113,6 +129,8 @@ require __DIR__ . '/../includes/header.php';
   <?php foreach ($errors as $er): ?><div class="flash error"><?= e($er) ?></div><?php endforeach; ?>
   <form method="post" enctype="multipart/form-data">
     <?= csrfField() ?>
+    <input type="hidden" id="location-source" name="location_source" value="<?= e($old['location_source']) ?>">
+    <input type="hidden" id="location-accuracy" name="location_accuracy" value="<?= e($old['location_accuracy']) ?>">
     <div class="report-form-grid">
       <div>
         <label for="category_id">Category</label>
