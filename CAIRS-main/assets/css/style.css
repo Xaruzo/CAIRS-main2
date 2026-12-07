@@ -841,6 +841,7 @@ html[data-theme="dark"] .hero-shapes .blob-3{background:radial-gradient(circle a
   .step-card{padding:16px;gap:14px}
   .landing .hotlines{grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:10px}
   .map,.map[style]{height:260px!important}
+  .sos-loc .map{height:360px!important}
   .report-grid,.sos-board .report-grid{grid-template-columns:1fr}
   .donut-wrap{justify-content:center}
   .col-chart{grid-template-columns:28px minmax(0,1fr);gap:6px}
@@ -1013,11 +1014,19 @@ html[data-theme="dark"] .gps[data-state=fail]{color:#fca5a5}
 html[data-theme="dark"] .sos-tile{border-color:rgba(248,113,113,.32)}
 html[data-theme="dark"] .sos-tile:hover,html[data-theme="dark"] .sos-tile:focus-visible{background:rgba(239,68,68,.14);border-color:var(--danger)}
 .sos-call{margin-top:22px}
-.sos-loc{margin-top:16px;padding:20px;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface)}
-.sos-loc h2{margin-bottom:4px}
-.sos-loc > .muted{margin:0 0 14px;max-width:72ch}
+.sos-loc{margin-top:16px;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface);overflow:hidden}
+.sos-loc > summary{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:18px 20px;cursor:pointer;list-style:none}
+.sos-loc > summary::-webkit-details-marker{display:none}
+.sos-loc-copy{min-width:0}
+.sos-loc-title{display:block;font-weight:800}
+.sos-loc-note{display:block;margin-top:2px;font-size:.85rem;font-weight:600;color:var(--text-secondary)}
+.sos-loc-action{flex:none;padding:6px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface-muted);font-size:.82rem;font-weight:700;white-space:nowrap}
+.sos-loc > summary:hover .sos-loc-action{border-color:var(--primary);color:var(--link-color)}
+.sos-loc[open] .sos-loc-action{background:var(--surface-subtle);color:var(--link-color)}
+.sos-loc-body{padding:0 20px 20px;border-top:1px solid var(--border)}
+.sos-loc-body > .muted{margin:14px 0;max-width:72ch}
 .sos-loc .map-card{margin-top:0;margin-bottom:0}
-.sos-loc .map{height:260px}
+.sos-loc .map{height:clamp(360px,52dvh,460px)}
 .sos-loc label{margin-top:14px}
 .sos-send-loc{margin-top:10px;font-weight:600}
 .sos-dialog{text-align:center}

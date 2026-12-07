@@ -1609,7 +1609,19 @@ header('X-Content-Type-Options: nosniff');
 
     // 10a. Report form: click the map (or use GPS) to drop a pin
     var picker = document.getElementById('map-picker');
-    if (picker && !picker._leafletMap) {
+    var pickerDetails = document.getElementById('sos-loc-details');
+    if (pickerDetails && !pickerDetails._mapToggleBound) {
+      pickerDetails._mapToggleBound = true;
+      pickerDetails.addEventListener('toggle', function () {
+        if (!pickerDetails.open) return;
+        setTimeout(function () {
+          var el = document.getElementById('map-picker');
+          if (el && el._leafletMap) el._leafletMap.invalidateSize(false);
+          ensureLeaflet(initMaps);
+        }, 40);
+      });
+    }
+    if (picker && !picker._leafletMap && (!pickerDetails || pickerDetails.open)) {
       var pickMap = L.map(picker, mapOpts).setView(centerOf(picker), picker.dataset.pin === '1' ? 17 : 15);
       var pin = null;
       var latInput = document.getElementById('latitude');
@@ -1627,6 +1639,9 @@ header('X-Content-Type-Options: nosniff');
           locAccuracyInput.value = (src === 'gps' && accuracy !== null && accuracy !== undefined && !isNaN(accuracy))
             ? String(Math.round(Number(accuracy)))
             : '';
+        }
+        if (typeof window.CustomEvent === 'function') {
+          picker.dispatchEvent(new CustomEvent('cairs:locationchange', { detail: { source: src } }));
         }
       };
 
@@ -3605,6 +3620,8 @@ header('X-Content-Type-Options: nosniff');
     var arc = document.getElementById('sos-arc');
     var secs = document.getElementById('sos-secs');
     var what = document.getElementById('sos-what');
+    var locNote = document.getElementById('sos-loc-note');
+    var locDetails = document.getElementById('sos-loc-details');
     var TOTAL = 5, CIRC = 276.5, left = TOTAL, timer = null, sent = false;
 
     document.body.appendChild(modal);
@@ -3620,11 +3637,21 @@ header('X-Content-Type-Options: nosniff');
       if (src === 'gps') {
         var acc = accIn && accIn.value !== '' ? ' (\u00b1' + Math.round(Number(accIn.value)) + ' m)' : '';
         sendLoc.textContent = 'Sending your live GPS location' + acc + '.';
+        if (locNote) locNote.textContent = 'Live GPS location' + acc + ' will be sent.';
       } else if (src === 'map') {
         sendLoc.textContent = 'Sending the map pin you placed.';
+        if (locNote) locNote.textContent = 'Your map pin will be sent.';
       } else {
         sendLoc.textContent = 'Sending your home address (approximate).';
+        if (locNote) locNote.textContent = 'Using your saved home address (approximate).';
       }
+    }
+
+    if (picker) picker.addEventListener('cairs:locationchange', syncLocationSummary);
+    syncLocationSummary();
+
+    function openLocDetails() {
+      if (locDetails && !locDetails.open) locDetails.open = true;
     }
 
     if (navigator.geolocation) {
@@ -3640,18 +3667,20 @@ header('X-Content-Type-Options: nosniff');
         if (accIn) accIn.value = p.coords.accuracy ? String(Math.round(p.coords.accuracy)) : '';
         if (picker && picker._setExternalPin) picker._setExternalPin(p.coords.latitude, p.coords.longitude);
         var accText = p.coords.accuracy ? ' (\u00b1' + Math.round(p.coords.accuracy) + ' m)' : '';
-        gpsState('ok', 'Live GPS location found' + accText + '. Tap the map to adjust if needed.');
+        gpsState('ok', 'Live GPS location found' + accText + '.');
         syncLocationSummary();
       }, function () {
         if (sourceIn && sourceIn.value === 'map') {
           gpsState('fail', 'GPS unavailable. Your map pin will be sent instead.');
         } else {
-          gpsState('fail', 'GPS unavailable. Tap the map to mark where you are - otherwise your home address is sent as approximate.');
+          gpsState('fail', 'GPS unavailable. Tap "Adjust location" to mark where you are - otherwise your home address is sent as approximate.');
+          openLocDetails();
         }
         syncLocationSummary();
       }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
     } else {
-      gpsState('fail', 'GPS not supported. Tap the map to mark where you are - otherwise your home address is sent as approximate.');
+      gpsState('fail', 'GPS not supported. Tap "Adjust location" to mark where you are - otherwise your home address is sent as approximate.');
+      openLocDetails();
       syncLocationSummary();
     }
 

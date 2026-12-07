@@ -144,19 +144,27 @@ require __DIR__ . '/../includes/header.php';
       </button>
     <?php endforeach; ?>
   </div>
-  <section class="sos-loc">
-    <h2>Location to send</h2>
-    <p class="muted">GPS is used automatically. If it is not available, tap the map to mark where you are - otherwise your saved home address is sent as an approximate location.</p>
-    <?= renderMapPicker('', '', [
-        'heading' => 'Adjust the spot (optional)',
-        'hint' => 'Tap the map or drag the pin',
-        'foot' => 'No pin or GPS? Your home address is sent as approximate.',
-    ]) ?>
-    <label for="sos-landmark">Nearest landmark or note (optional)</label>
-    <input id="sos-landmark" name="landmark" maxlength="120" placeholder="e.g. Near the covered court, Purok Pinya" autocomplete="off">
+  <details class="sos-loc" id="sos-loc-details">
+    <summary>
+      <span class="sos-loc-copy">
+        <span class="sos-loc-title">Location to send</span>
+        <span class="sos-loc-note" id="sos-loc-note" aria-live="polite">Using your saved home address (approximate).</span>
+      </span>
+      <span class="sos-loc-action" aria-hidden="true">Adjust location</span>
+    </summary>
+    <div class="sos-loc-body">
+      <p class="muted">GPS is used automatically. If it is not available, tap the map to mark where you are - otherwise your saved home address is sent as an approximate location.</p>
+      <?= renderMapPicker('', '', [
+          'heading' => 'Adjust the spot (optional)',
+          'hint' => 'Tap the map or drag the pin',
+          'foot' => 'No pin or GPS? Your home address is sent as approximate.',
+      ]) ?>
+      <label for="sos-landmark">Nearest landmark or note (optional)</label>
+      <input id="sos-landmark" name="landmark" maxlength="120" placeholder="e.g. Near the covered court, Purok Pinya" autocomplete="off">
+    </div>
     <input type="hidden" id="location-source" name="location_source" value="home">
     <input type="hidden" id="location-accuracy" name="location_accuracy" value="">
-  </section>
+  </details>
 </form>
 
 <section class="card sos-call">
